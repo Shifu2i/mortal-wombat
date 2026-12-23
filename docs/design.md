@@ -22,7 +22,9 @@ the start screen.
 | start screen  | Esc               | back              |
 | debug view    | F3                | —                 |
 
-Bindings live in `project.godot`. In the air, light and heavy attacks aim
+These are the defaults, set in `project.godot`. Players can change all of
+them except Esc, Back and F3 under "Change controls" on the start screen.
+In the air, light and heavy attacks aim
 in 8 directions and deal +5 damage.
 
 ## Fighters

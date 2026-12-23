@@ -33,7 +33,7 @@
     border:1px solid var(--edge); border-radius:14px; overflow:hidden; background:#0d0b16;
     box-shadow:0 18px 50px rgba(0,0,0,.5);
   }
-  .screen img{display:block; width:100%; image-rendering:pixelated}
+  .screen img{display:block; width:100%; height:auto; image-rendering:pixelated}
   .cap{
     padding:9px 14px; font-size:13px; color:var(--dim);
     border-top:1px solid var(--edge); background:var(--panel);
@@ -67,8 +67,8 @@
   <p class="sub">A 2D platform fighter with Australian animals. Built in Godot 4 on a deterministic 60&nbsp;Hz simulation tick, rollback&#8209;ready from line one.</p>
 
   <div class="screen">
-    <img src="preview.gif" alt="Gameplay: a wombat walks in, bites, kicks, double jumps, rolls and blocks" width="480" height="270">
-    <div class="cap">Recorded from the running game &middot; 480&times;270 &middot; bite, kick, double jump, roll, block</div>
+    <img src="preview.gif" alt="Gameplay: three Australian animals fighting on a dusk stage" width="480" height="270">
+    <div class="cap">Recorded from the running game &middot; 480&times;270 &middot; bot against bot</div>
   </div>
 
   <div class="row">
@@ -81,21 +81,22 @@
       <h3>Controls</h3>
       <table>
         <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>Move</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Jump (double)</td></tr>
-        <tr><td><kbd>J</kbd></td><td>Bite</td></tr>
-        <tr><td><kbd>I</kbd></td><td>Kick</td></tr>
-        <tr><td><kbd>U</kbd></td><td>Roll attack</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Jump, twice</td></tr>
+        <tr><td><kbd>J</kbd></td><td>Light attack</td></tr>
+        <tr><td><kbd>I</kbd></td><td>Heavy attack</td></tr>
+        <tr><td><kbd>U</kbd></td><td>Special</td></tr>
         <tr><td><kbd>K</kbd></td><td>Block</td></tr>
-        <tr><td><kbd>R</kbd></td><td>Reset</td></tr>
+        <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Aim in the air</td></tr>
+        <tr><td><kbd>R</kbd> <kbd>Esc</kbd></td><td>Restart, menu</td></tr>
       </table>
     </div>
     <div class="card">
-      <h3>Determinism</h3>
-      <p>Fixed-point physics via SG&nbsp;Physics&nbsp;2D. No <code>delta</code> in gameplay, no signals, no deferred calls. All randomness seeded.</p>
+      <h3>Three fighters</h3>
+      <p>The wombat does a bit of everything. The kangaroo is quick and light. Saltie the crocodile is slow, tough and hits hardest.</p>
     </div>
     <div class="card">
-      <h3>Block stamina</h3>
-      <p>The wombat's hardened rump absorbs hits, but the meter drains while held and breaks with a lockout if you turtle.</p>
+      <h3>Train against a bot</h3>
+      <p>Easy, Medium or Hard. Higher levels react faster and block more, but have no extra power. Or pick a dummy that stands still.</p>
     </div>
   </div>
 

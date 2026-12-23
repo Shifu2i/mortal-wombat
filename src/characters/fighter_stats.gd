@@ -14,6 +14,7 @@ enum { LIGHT, HEAVY, SPECIAL }
 
 @export var half_w: int = 12
 @export var half_h: int = 20
+@export var max_health: int = 200
 @export var weight_pct: int = 100
 
 @export var walk: int = 200

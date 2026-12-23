@@ -31,6 +31,16 @@ extends Resource
 @export var drive_x: int = 0
 @export var launch_y: int = 0
 
+# Ticks of poison inflicted by an unblocked hit.
+@export var poison: int = 0
+
+# Sky drop: climb out of view, steer, then fall on someone. Runs on its
+# own phases (see character_base), so active_end and total only bound it.
+@export var sky_drop: bool = false
+
+# Gap to the opponent, in px, at which a bot considers this as a special.
+@export var ai_range: Vector2i = Vector2i(45, 95)
+
 
 static func make(values: Dictionary) -> Resource:
 	var m: Resource = new()

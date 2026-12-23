@@ -39,8 +39,11 @@ var _was_grounded: bool = true
 var _seen_hits: int = 0
 var _seen_attack: int = 0
 var _swung_attack: int = 0
-var _seen_falls: int = 0
+var _was_ko: bool = false
 var _dust_t: float = 0.0
+var _bubble_t: float = 0.0
+var _bubbles: int = 0
+var _seen_sky: int = 0
 
 
 func attach(p_fighter: Fighter) -> void:
@@ -51,7 +54,6 @@ func attach(p_fighter: Fighter) -> void:
 	_seen_hits = fighter.hits_taken
 	_seen_attack = fighter.attacks_started
 	_swung_attack = _seen_attack
-	_seen_falls = fighter.falls
 	_build()
 
 
@@ -95,6 +97,10 @@ func _process(delta: float) -> void:
 			_pose_block()
 		Fsm.State.HITSTUN:
 			_pose_hurt()
+		Fsm.State.KO:
+			_pose_hurt()
+			# Topple onto the back and stay there.
+			_lean = -1.45 * minf(1.0, fighter.state_frame() / 14.0)
 		Fsm.State.ATTACK:
 			var move: Resource = fighter.current_move()
 			if move != null:
@@ -152,7 +158,9 @@ func _tint_body(blocking: bool) -> void:
 		c = Color(2.6, 2.4, 2.2)
 	elif blocking:
 		c = tint * Color(0.72, 0.88, 1.15)
-	elif fighter.invuln > 0 and fmod(_t, 0.16) < 0.08:
+	elif fighter.poison > 0:
+		c = tint * Color(0.78, 1.12, 0.66).lerp(Color.WHITE, 0.35 + 0.35 * sin(_t * 7.0))
+	if _flash <= 0.0 and (fighter.invuln > 0 or (fighter.is_ko() and fighter.state_frame() > 50)) and fmod(_t, 0.16) < 0.08:
 		c.a = 0.35
 	modulate = c
 
@@ -163,10 +171,10 @@ func _react(delta: float) -> void:
 	var feet: Vector2 = fighter.position + Vector2(0, fighter.stats.half_h)
 	var fx: Fx = Fx.current
 
-	if fighter.falls != _seen_falls:
-		_seen_falls = fighter.falls
+	if _was_ko and not fighter.is_ko():
 		_spin = 0.0
 		_squash = 0.0
+	_was_ko = fighter.is_ko()
 	if fighter.grounded != _was_grounded:
 		_was_grounded = fighter.grounded
 		_squash = 0.0
@@ -180,6 +188,20 @@ func _react(delta: float) -> void:
 		var heft: float = clampf(fighter.last_hit_damage / 10.0, 0.5, 2.0)
 		if fx != null:
 			fx.impact(fighter.position + Vector2(0, -4), heft, fighter.last_hit_blocked)
+	if fighter.sky_phase != _seen_sky:
+		_seen_sky = fighter.sky_phase
+		if _seen_sky == Fighter.SkyPhase.RISE:
+			_squash_v = -7.0
+		elif _seen_sky == Fighter.SkyPhase.LAND:
+			_squash_v = 11.0
+			if fx != null:
+				fx.slam(feet)
+	if fighter.poison > 0 and fx != null:
+		_bubble_t -= delta
+		if _bubble_t <= 0.0:
+			_bubble_t = 0.13
+			_bubbles += 1
+			fx.bubble(fighter.position + Vector2(0, -fighter.stats.half_h * 0.6), _bubbles)
 	if fighter.move_index >= 0:
 		var move: Resource = fighter.current_move()
 		if fighter.attacks_started != _seen_attack:
@@ -188,7 +210,7 @@ func _react(delta: float) -> void:
 		if fighter.state_frame() >= move.startup and _swung_attack != _seen_attack:
 			_swung_attack = _seen_attack
 			_squash_v = -3.0
-			if fx != null and move.drive_x == 0:
+			if fx != null and move.drive_x == 0 and not move.sky_drop:
 				fx.swoosh(fighter.position, Vector2(fighter.move_offset), move.size_px.y)
 		if move.drive_x != 0 and fighter.grounded:
 			_dust_t -= delta

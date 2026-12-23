@@ -23,13 +23,8 @@ const COMMIT_PCT: PackedInt32Array = [0, 7, 22, 55]      # per tick in range
 const REST: PackedInt32Array = [0, 48, 20, 6]            # after attacking
 const PASSIVE_PCT: PackedInt32Array = [0, 55, 25, 8]     # per plan
 
-# Solid platforms as (left, right, top) px. tests/ checks these against
-# test_stage.tscn.
-const PLATFORMS: Array[Vector3i] = [
-	Vector3i(100, 160, 154), Vector3i(320, 380, 154), Vector3i(200, 280, 126)]
-const FLOOR_TOP: int = 212
 const STAGE_CENTRE: int = 240
-const SAFE_HALF: int = 235           # never walk further out than this
+const WALL_HALF: int = 225           # as far out as fighters can stand
 
 const DIRS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1),
@@ -38,7 +33,7 @@ const DIRS: Array[Vector2i] = [
 enum Plan { APPROACH, HOLD, RETREAT }
 
 # Observation ring: one row of FIELDS ints per tick.
-enum { X, Y, VX, GROUNDED, HURT, ATTACK_ID, FACING, PERCENT, FIELDS }
+enum { X, Y, VX, GROUNDED, HURT, ATTACK_ID, FACING, PERCENT, IN_SKY, FIELDS }
 const MEMORY: int = 32
 
 var level: int = Level.MEDIUM
@@ -50,6 +45,8 @@ var _plan_until: int = 0
 var _rest_until: int = 0
 var _guard_until: int = 0
 var _judged_attack: int = 0
+var _judged_drop: int = 0
+var _dodging: bool = false
 
 
 func _init(p_level: int, seed: int) -> void:
@@ -67,6 +64,8 @@ func reset(seed: int) -> void:
 	_rest_until = 0
 	_guard_until = 0
 	_judged_attack = 0
+	_judged_drop = 0
+	_dodging = false
 
 
 func think(me: Fighter, foe: Fighter) -> int:
@@ -74,6 +73,10 @@ func think(me: Fighter, foe: Fighter) -> int:
 		return 0
 	_tick += 1
 	_observe(foe)
+	if foe.is_ko():
+		return 0
+	if me.sky_phase == Fighter.SkyPhase.HANG:
+		return _steer_drop(me)
 	# Nothing useful to press while launched or mid-move.
 	if me.hitstun > 0 or me.fsm.state == Fsm.State.ATTACK:
 		return 0
@@ -86,13 +89,19 @@ func think(me: Fighter, foe: Fighter) -> int:
 	var dx: int = foe_x - me.px()
 	var dy: int = foe_y - me.py()
 
+	if _seen[row + IN_SKY] and _dodges(row) and absi(dx) < 60 and me.grounded:
+		# Get out from under it, and never into the wall.
+		var out: int = -1 if dx > 0 else 1
+		if absi(me.px() + out * 60 - STAGE_CENTRE) > WALL_HALF:
+			out = -out
+		return _dir_bit(out)
 	if _should_guard(me, row, dx, dy):
 		return Bits.BLOCK
 	if _tick >= _plan_until:
 		_pick_plan()
 	if me.grounded:
-		return _on_ground(me, foe, row, dx, dy, foe_x, foe_y)
-	return _in_air(me, foe, dx, dy, foe_x, foe_y)
+		return _on_ground(me, foe, row, dx, dy)
+	return _in_air(me, foe, dx, dy)
 
 
 func _observe(foe: Fighter) -> void:
@@ -104,11 +113,30 @@ func _observe(foe: Fighter) -> void:
 	_seen[row + HURT] = int(foe.hitstun > 0)
 	_seen[row + ATTACK_ID] = foe.attacks_started if foe.move_index >= 0 else 0
 	_seen[row + FACING] = foe.facing
-	_seen[row + PERCENT] = foe.damage_percent
+	_seen[row + PERCENT] = foe.hurt_pct()
+	_seen[row + IN_SKY] = int(foe.sky_phase == Fighter.SkyPhase.RISE or foe.sky_phase == Fighter.SkyPhase.HANG)
 
 
 func _roll(pct: int) -> bool:
 	return _rng.next_int(1, 100) <= pct
+
+
+# Chase the foe's last known position; let go once above it.
+func _steer_drop(me: Fighter) -> int:
+	var row: int = (maxi(1, _tick - REACTION[level]) % MEMORY) * FIELDS
+	var dx: int = _seen[row + X] - me.px()
+	if absi(dx) < 10:
+		# Alternate so the press registers as a new one.
+		return Bits.SPECIAL if _tick % 2 == 0 else 0
+	return _dir_bit(dx)
+
+
+# Same odds as blocking, also decided once per attack.
+func _dodges(row: int) -> bool:
+	if _seen[row + ATTACK_ID] != _judged_drop:
+		_judged_drop = _seen[row + ATTACK_ID]
+		_dodging = _roll(BLOCK_PCT[level])
+	return _dodging
 
 
 # One decision per attack seen, so the block rate is what it says it is.
@@ -130,11 +158,7 @@ func _pick_plan() -> void:
 	_plan_until = _tick + _rng.next_int(18, 45)
 
 
-func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int, foe_x: int, foe_y: int) -> int:
-	var side: int = me.px() - STAGE_CENTRE
-	# Chasing someone off the edge is how you lose to a dummy.
-	if absi(side) > SAFE_HALF:
-		return _dir_bit(-side)
+func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int) -> int:
 	var toward: int = _dir_bit(dx)
 	var ready: bool = _tick >= _rest_until
 
@@ -144,20 +168,15 @@ func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int, foe_x: in
 		var heavy: bool = _reaches(me, foe, Stats.HEAVY, dx, dy, facing_dir)
 		if light or heavy:
 			# Swing big at damaged or helpless targets, else poke.
-			var want_heavy: int = 65 if _seen[row + PERCENT] > 60 or _seen[row + HURT] else 25
+			var want_heavy: int = 65 if _seen[row + PERCENT] > 55 or _seen[row + HURT] else 25
 			var button: int = Bits.LIGHT
 			if heavy and (not light or _roll(want_heavy)):
 				button = Bits.HEAVY
 			return _commit(toward | button)
 		var gap: int = absi(dx)
-		if absi(dy) < 24 and gap > 45 and gap < 95 and absi(foe_x - STAGE_CENTRE) < SAFE_HALF - 40 and _roll(12):
+		var special: Resource = me.stats.moves[Stats.SPECIAL]
+		if (absi(dy) < 24 or special.sky_drop) and gap > special.ai_range.x and gap < special.ai_range.y and _roll(12):
 			return _commit(toward | Bits.SPECIAL)
-
-	# Foe is on a platform: route round the edge, since they are solid.
-	var foe_feet: int = foe_y + foe.stats.half_h
-	var my_feet: int = me.py() + me.stats.half_h
-	if _seen[row + GROUNDED] and my_feet - foe_feet > 16:
-		return _climb(me, _platform_under(foe_x, foe_feet), my_feet)
 
 	# Foe overhead: go up and meet them.
 	if dy < -34 and dy > -110 and absi(dx) < 46 and ready and _roll(COMMIT_PCT[level] / 3):
@@ -167,8 +186,8 @@ func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int, foe_x: in
 		Plan.HOLD:
 			return 0
 		Plan.RETREAT:
-			# Never back into the ledge.
-			if absi(me.px() - STAGE_CENTRE) < 170:
+			# Never back into the corner.
+			if absi(me.px() - STAGE_CENTRE) < 180:
 				return _dir_bit(-dx)
 			return 0
 	# Stop just inside poke range instead of walking through them.
@@ -177,14 +196,7 @@ func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int, foe_x: in
 	return toward
 
 
-func _in_air(me: Fighter, foe: Fighter, dx: int, dy: int, foe_x: int, foe_y: int) -> int:
-	# Off the side: getting back beats everything.
-	if absi(me.px() - STAGE_CENTRE) > 250:
-		var home: int = _dir_bit(STAGE_CENTRE - me.px())
-		if me.velocity.y > 0 and me.jumps_used < Fighter.MAX_JUMPS:
-			return home | (Bits.JUMP if _tick % 2 == 0 else 0)
-		return home
-
+func _in_air(me: Fighter, foe: Fighter, dx: int, dy: int) -> int:
 	if _tick >= _rest_until and _roll(COMMIT_PCT[level]):
 		var index: int = Stats.HEAVY if _roll(40) else Stats.LIGHT
 		var reach: int = me.stats.moves[index].reach_px
@@ -196,43 +208,9 @@ func _in_air(me: Fighter, foe: Fighter, dx: int, dy: int, foe_x: int, foe_y: int
 				var button: int = Bits.HEAVY if index == Stats.HEAVY else Bits.LIGHT
 				return _commit(_aim_bits(d) | button)
 
-	var foe_feet: int = foe_y + foe.stats.half_h
-	var my_feet: int = me.py() + me.stats.half_h
-	var plat: int = _platform_under(foe_x, foe_feet)
-	if plat >= 0 and my_feet > foe_feet:
-		return _climb(me, plat, my_feet)
 	if absi(dx) < 6:
 		return 0
 	return _dir_bit(dx)
-
-
-# Steers up to PLATFORMS[target], via a side platform when the top one is
-# out of jumping range from here.
-func _climb(me: Fighter, target: int, my_feet: int) -> int:
-	if target < 0:
-		return _dir_bit(STAGE_CENTRE - me.px())
-	var p: Vector3i = PLATFORMS[target]
-	if target == 2 and my_feet - p.z > 62 and me.stats.jump < 440:
-		target = 0 if me.px() < STAGE_CENTRE else 1
-		p = PLATFORMS[target]
-	if my_feet <= p.z:
-		return _dir_bit((p.x + p.y) / 2 - me.px())
-
-	# Stand clear of the edge, then jump and double jump beside it.
-	var clear: int = me.stats.half_w + 5
-	var from_left: bool = me.px() < (p.x + p.y) / 2
-	# Coming off a side platform, the inner edge is the only one in reach.
-	var stand_x: int = p.x - clear if from_left else p.y + clear
-	var off: int = stand_x - me.px()
-	var bits: int = 0
-	if absi(off) > 3:
-		bits = _dir_bit(off)
-	if me.grounded:
-		if absi(off) <= 8 or (my_feet < FLOOR_TOP - 4 and absi(off) < 60):
-			bits |= Bits.JUMP if _tick % 2 == 0 else 0
-	elif me.velocity.y > -Fighter.FX_ONE / 2 and me.jumps_used < Fighter.MAX_JUMPS:
-		bits |= Bits.JUMP if _tick % 2 == 0 else 0
-	return bits
 
 
 func _commit(bits: int) -> int:
@@ -246,15 +224,6 @@ static func _reaches(me: Fighter, foe: Fighter, index: int, dx: int, dy: int, di
 	var move: Resource = me.stats.moves[index]
 	return (absi(dx - move.offset_px.x * dir) * 2 < move.size_px.x + foe.stats.half_w * 2
 		and absi(dy - move.offset_px.y) * 2 < move.size_px.y + foe.stats.half_h * 2)
-
-
-# Index of the platform whose surface these feet are on or just above.
-static func _platform_under(x: int, feet: int) -> int:
-	for i in PLATFORMS.size():
-		var p: Vector3i = PLATFORMS[i]
-		if x > p.x - 14 and x < p.y + 14 and absi(feet - p.z) < 14:
-			return i
-	return -1
 
 
 static func _dir_bit(dx: int) -> int:

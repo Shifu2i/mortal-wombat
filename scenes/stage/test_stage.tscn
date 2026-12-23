@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/fx/stage_camera.gd" id="1_cam"]
 [ext_resource type="Texture2D" path="res://assets/stage/test_stage.png" id="2_art"]
@@ -7,13 +7,9 @@
 extents_x = 18350080
 extents_y = 524288
 
-[sub_resource type="SGRectangleShape2D" id="top"]
-extents_x = 2621440
-extents_y = 262144
-
-[sub_resource type="SGRectangleShape2D" id="side"]
-extents_x = 1966080
-extents_y = 262144
+[sub_resource type="SGRectangleShape2D" id="wall"]
+extents_x = 1310720
+extents_y = 65536000
 
 [node name="TestStage" type="Node2D"]
 
@@ -30,29 +26,21 @@ position = Vector2(240, 220)
 [node name="Shape" type="SGCollisionShape2D" parent="Floor"]
 shape = SubResource("floor")
 
-[node name="TopPlatform" type="SGStaticBody2D" parent="."]
-fixed_position_x = 15728640
-fixed_position_y = 8519680
-position = Vector2(240, 130)
+[node name="LeftWall" type="SGStaticBody2D" parent="."]
+fixed_position_x = -1310720
+fixed_position_y = -45875200
+position = Vector2(-20, -700)
 
-[node name="Shape" type="SGCollisionShape2D" parent="TopPlatform"]
-shape = SubResource("top")
+[node name="Shape" type="SGCollisionShape2D" parent="LeftWall"]
+shape = SubResource("wall")
 
-[node name="LeftPlatform" type="SGStaticBody2D" parent="."]
-fixed_position_x = 8519680
-fixed_position_y = 10354688
-position = Vector2(130, 158)
+[node name="RightWall" type="SGStaticBody2D" parent="."]
+fixed_position_x = 32768000
+fixed_position_y = -45875200
+position = Vector2(500, -700)
 
-[node name="Shape" type="SGCollisionShape2D" parent="LeftPlatform"]
-shape = SubResource("side")
-
-[node name="RightPlatform" type="SGStaticBody2D" parent="."]
-fixed_position_x = 22937600
-fixed_position_y = 10354688
-position = Vector2(350, 158)
-
-[node name="Shape" type="SGCollisionShape2D" parent="RightPlatform"]
-shape = SubResource("side")
+[node name="Shape" type="SGCollisionShape2D" parent="RightWall"]
+shape = SubResource("wall")
 
 [node name="Camera" type="Camera2D" parent="." groups=["stage_camera"]]
 script = ExtResource("1_cam")

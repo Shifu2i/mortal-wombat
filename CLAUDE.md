@@ -63,12 +63,38 @@ locked decisions and `docs/design.md` for mechanics.
   `SGRectangleShape2D`, with `SGFixedVector2` / `SGFixed` for math.
 - 2 input slots are wired from day one even though Phase 1 has one
   human player + one immobile dummy. Slot 2 is fed empty inputs.
-- Knockback formula constants (`base_damage`, `knockback_scale`,
-  `base_knockback`) are placeholders for Phase 4+ tuning. The formula
-  shape is locked; the numbers are not.
-- The knockback formula uses floats (per spec). For Phase 1 (local
-  single-player) this is fine; before Phase 5 rollback wiring, port
-  it to `SGFixed` arithmetic.
+- Knockback numbers are placeholders for Phase 4+ tuning; the formula
+  shape is locked. `Knockback` evaluates it in exact integer 1/1000ths,
+  so it equals the spec with no floats. Fighter weight scales launch
+  speed afterwards and never touches the formula or hitstun.
+- **The sim is all ints and never touches visuals.** `character_base`
+  spawns, draws and animates nothing. Rigs, HUD and FX read its state
+  each render frame and spot events by comparing counters
+  (`hits_taken`, `attacks_started`, `falls`). Keep that one-way, so a
+  rollback resim cannot replay effects.
+- **Inputs are one packed int per tick** (`InputBits`). Press edges are
+  derived from the buffer rather than stored.
+- **Bots are just another input source.** `BotBrain.think()` returns
+  `InputBits`, sees the opponent through a reaction-delay buffer and has
+  its own `SeededRng`, so it never shifts the crit sequence. Difficulty
+  must stay in the tables at the top, never in stats.
+- **Adding a fighter** = an entry in `roster.gd` plus a rig script in
+  `src/visual/`. No scene needed.
+- Fighters are on physics layer 2 and collide only with the stage (layer
+  1). `FightManager._separate` nudges overlapping grounded fighters
+  apart; body-blocking let them wedge or stand on each other.
+- Hits for a tick are all decided before any is applied, otherwise slot
+  0 wins every trade.
+- **Stage art is baked.** Edit `art_src/stage_source.tscn`, then run
+  `art_src/bake_stage.gd`. Collision lives in `test_stage.tscn`, and the
+  bot's `PLATFORMS` table must match it (the tests check).
+- **Tests**: `godot --headless -s res://tests/run_tests.gd`. Run them
+  after any sim change; the determinism check compares every tick of
+  two runs. `-- --bench` times the sim, `-- --ladder N` (0-6) plays bot
+  matchups for balance.
+- **Web build**: when only game files change, `godot --headless
+  --export-pack "Web" web/play/index.pck` is enough and needs no export
+  templates. Update the `index.pck` size in `web/play/index.html` too.
 - **SG teleport gotcha**: `set_fixed_position` at runtime only marks
   the node's transform dirty; the SG physics server's collision rep
   isn't updated until `move_and_slide` (or similar) touches it
@@ -77,19 +103,12 @@ locked decisions and `docs/design.md` for mechanics.
   position and drags the visible position right back to where it
   was. `character_base.ko_and_respawn()` calls
   `sync_to_physics_engine()` for this reason.
-- **Visual FX live in `src/fx/`** (`HitSpark`, `DustPuff`,
-  `StageCamera`). They animate on `_process(delta)` and use floats,
-  which is allowed because nothing in the sim reads them. They are
-  spawned from `character_base` by plain `add_child` on the parent
-  (no signals, no deferred calls). Spark directions are index-derived
-  rather than random so `SeededRng` stays gameplay-only. The camera
-  is found via the `stage_camera` group.
-- **`Knockback.compute` takes `hitbox: Resource`, not `Hitbox`.** It's
-  reached through a `preload()` const, and on a fresh checkout (no
-  `.godot/global_script_class_cache.cfg` yet) Godot 4.2 cannot resolve
-  a `class_name` in a static signature, which cascades into
-  `character_base` → `fight_manager` → `wombat.gd` parse failures.
-  Duck-typing the parameter avoids the cache dependency.
+- **Visual FX** are drawn by one pooled node, `FxLayer`. They use
+  `delta` and floats, which is fine because nothing in the sim reads
+  them. Variation is index-derived so `SeededRng` stays gameplay-only.
+- **Refer to other scripts through `preload()` consts, not bare
+  `class_name`s.** On a fresh checkout Godot 4.2 has no global class
+  cache yet and bare names fail to parse.
 - **Headless screenshot workflow**: attach a throwaway script under
   `tools/` that calls `Input.action_press()` per tick and saves
   `get_viewport().get_texture().get_image()` to `user://shots/`, run

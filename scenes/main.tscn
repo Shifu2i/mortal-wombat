@@ -1,38 +1,206 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/core/fight_manager.gd" id="1_fm"]
 [ext_resource type="PackedScene" path="res://scenes/stage/test_stage.tscn" id="2_stage"]
-[ext_resource type="PackedScene" path="res://scenes/characters/wombat/wombat.tscn" id="3_wombat"]
-[ext_resource type="Script" path="res://src/ui/debug_overlay.gd" id="4_dbg"]
+[ext_resource type="Script" path="res://src/fx/fx_layer.gd" id="3_fx"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://src/ui/debug_overlay.gd" id="5_dbg"]
+[ext_resource type="Script" path="res://src/ui/fighter_select.gd" id="6_sel"]
 
-[node name="Main" type="Node2D"]
+[node name="Main" type="Node"]
 script = ExtResource("1_fm")
 
 [node name="TestStage" parent="." instance=ExtResource("2_stage")]
 
-[node name="PlayerWombat" parent="." instance=ExtResource("3_wombat")]
-fixed_position_x = 11796480
-fixed_position_y = 11141120
-position = Vector2(180, 170)
-player_slot = 0
-is_dummy = false
+[node name="Fighters" type="Node" parent="."]
 
-[node name="DummyWombat" parent="." instance=ExtResource("3_wombat")]
-fixed_position_x = 19660800
-fixed_position_y = 11141120
-position = Vector2(300, 170)
-player_slot = 1
-is_dummy = true
+[node name="Fx" type="Node2D" parent="."]
+z_index = 5
+script = ExtResource("3_fx")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+layer = 2
+script = ExtResource("4_hud")
+
+[node name="Left" type="Control" parent="Hud"]
+offset_left = 14.0
+offset_top = 230.0
+
+[node name="Right" type="Control" parent="Hud"]
+offset_left = 306.0
+offset_top = 230.0
+
+[node name="Name" type="Label" parent="Hud/Left"]
+offset_left = 0.0
+offset_top = -3.0
+offset_right = 160.0
+offset_bottom = 10.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = ""
+horizontal_alignment = 0
+
+[node name="Percent" type="Label" parent="Hud/Left"]
+offset_left = 0.0
+offset_top = 8.0
+offset_right = 160.0
+offset_bottom = 34.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = ""
+horizontal_alignment = 0
+pivot_offset = Vector2(0, 14)
+
+[node name="Score" type="Label" parent="Hud/Left"]
+offset_left = 58.0
+offset_top = 15.0
+offset_right = 160.0
+offset_bottom = 30.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = ""
+horizontal_alignment = 0
+
+[node name="Name" type="Label" parent="Hud/Right"]
+offset_left = 0.0
+offset_top = -3.0
+offset_right = 160.0
+offset_bottom = 10.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = ""
+horizontal_alignment = 2
+
+[node name="Percent" type="Label" parent="Hud/Right"]
+offset_left = 0.0
+offset_top = 8.0
+offset_right = 160.0
+offset_bottom = 34.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = ""
+horizontal_alignment = 2
+pivot_offset = Vector2(160, 14)
+
+[node name="Score" type="Label" parent="Hud/Right"]
+offset_left = 0.0
+offset_top = 15.0
+offset_right = 102.0
+offset_bottom = 30.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = ""
+horizontal_alignment = 2
+
+[node name="Banner" type="Label" parent="Hud"]
+offset_left = 140.0
+offset_top = 60.0
+offset_right = 340.0
+offset_bottom = 90.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 24
+text = ""
+horizontal_alignment = 1
+visible = false
+pivot_offset = Vector2(100, 15)
 
 [node name="DebugOverlay" type="CanvasLayer" parent="."]
-layer = 2
-script = ExtResource("4_dbg")
-fight_manager_path = NodePath("..")
+layer = 4
+script = ExtResource("5_dbg")
+
+[node name="Boxes" type="Node2D" parent="DebugOverlay"]
 
 [node name="Label" type="Label" parent="DebugOverlay"]
 offset_left = 4.0
 offset_top = 2.0
-offset_right = 220.0
-offset_bottom = 90.0
-text = "..."
-theme_override_colors/font_color = Color(1, 1, 0.7, 1)
+offset_right = 400.0
+offset_bottom = 60.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 9
+text = ""
+horizontal_alignment = 0
+
+[node name="Select" type="CanvasLayer" parent="."]
+layer = 3
+script = ExtResource("6_sel")
+
+[node name="Panel" type="ColorRect" parent="Select"]
+offset_left = 100.0
+offset_top = 8.0
+offset_right = 380.0
+offset_bottom = 116.0
+color = Color(0.09, 0.07, 0.15, 0.88)
+
+[node name="Title" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 2.0
+offset_right = 280.0
+offset_bottom = 24.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 18
+text = "MORTAL WOMBAT"
+horizontal_alignment = 1
+
+[node name="You" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 27.0
+offset_right = 280.0
+offset_bottom = 41.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+
+[node name="Rival" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 42.0
+offset_right = 280.0
+offset_bottom = 56.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+
+[node name="Level" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 57.0
+offset_right = 280.0
+offset_bottom = 71.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+
+[node name="Blurb" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 75.0
+offset_right = 280.0
+offset_bottom = 88.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 9
+text = ""
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 91.0
+offset_right = 280.0
+offset_bottom = 104.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 9
+text = "Move keys: choose    Enter or J: fight    Esc: back here"
+horizontal_alignment = 1

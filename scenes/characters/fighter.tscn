@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/characters/character_base.gd" id="1_sim"]
+[ext_resource type="Script" path="res://src/visual/fighter_view.gd" id="2_view"]
+
+[node name="Fighter" type="SGCharacterBody2D"]
+script = ExtResource("1_sim")
+
+[node name="View" type="Node2D" parent="."]
+script = ExtResource("2_view")
+
+[node name="Shadow" type="Polygon2D" parent="View"]
+color = Color(0, 0, 0, 0.3)
+polygon = PackedVector2Array(-14, 0, -11, -2, -6, -3, 0, -3.5, 6, -3, 11, -2, 14, 0, 11, 2, 6, 3, 0, 3.5, -6, 3, -11, 2)
+
+[node name="Percent" type="Label" parent="View"]
+offset_left = -24.0
+offset_right = 24.0
+offset_bottom = 14.0
+theme_override_colors/font_color = Color(1, 0.97, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.06, 0.08, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "0%"
+horizontal_alignment = 1
+
+[node name="StaminaBg" type="ColorRect" parent="View"]
+offset_left = -13.0
+offset_right = 13.0
+offset_bottom = 4.0
+color = Color(0.1, 0.06, 0.08, 0.9)
+
+[node name="StaminaBar" type="ColorRect" parent="View"]
+offset_left = -12.0
+offset_right = 12.0
+offset_bottom = 2.0

@@ -2,10 +2,10 @@
 
 ## Loop
 
-Pick a fighter, a rival and a skill level on the start screen. Hits drain
+From the title screen, pick a fighter, a rival, a skill level and a place. Hits drain
 the opponent's health bar. An empty bar is a KO: they are knocked down, then
 get up at full health with one second of invulnerability, and you score.
-There is no limit on KOs. R restarts, Esc goes back to the start screen.
+There is no limit on KOs. R restarts and Esc pauses.
 
 The arena is one flat floor with invisible walls at the screen edges.
 Nobody can be launched out.
@@ -21,11 +21,11 @@ Nobody can be launched out.
 | special       | U                 | left shoulder     |
 | block         | K (hold, on ground) | right shoulder  |
 | restart       | R                 | start             |
-| start screen  | Esc               | back              |
+| pause / back  | Esc               | back              |
 | debug view    | F3                | —                 |
 
 These are the defaults, set in `project.godot`. Players can change all of
-them except Esc, Back and F3 under "Change controls" on the start screen.
+them except Esc, Back and F3 on the Controls page.
 In the air, light and heavy attacks aim
 in 8 directions and deal +5 damage.
 
@@ -49,6 +49,13 @@ land, and landing leaves the bear open for about half a second.
 than stacking, does nothing if the spur is blocked, and stops at 1 health,
 so someone still has to land the last hit.
 
+## Menus
+
+Outback road signs: timber planks, yellow for the selected one. Title,
+fighter select, settings, controls, how to play and pause. Keyboard, pad and
+mouse all work. Bots spar behind the title. Settings cover fullscreen,
+screen shake, hit flashes and weather, and are saved.
+
 ## Habitats
 
 | Place        | Home of   |
@@ -59,7 +66,7 @@ so someone still has to land the last hit.
 | Gum Forest   | Drop Bear |
 | Fern Creek   | Platypus  |
 
-Fights default to the rival's home; "Place" on the start screen overrides
+Fights default to the rival's home; "Place" overrides
 it. Scenery only, the arena is identical everywhere.
 
 ## Combos

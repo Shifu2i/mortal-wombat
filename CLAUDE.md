@@ -97,6 +97,14 @@ locked decisions and `docs/design.md` for mechanics.
   Country one is baked: edit `art_src/stage_source.tscn`, then run
   `art_src/bake_stage.gd`. Collision (floor and two side walls) lives in
   `test_stage.tscn`.
+- **Menus**: `game_menu.gd` decides which page shows; each page extends
+  `menu_page.gd`, which owns input, mouse and the road-sign drawing. Pausing
+  is `get_tree().paused`; the menu runs always. `Settings` is presentation
+  only and must never reach the sim.
+- **Match seeds** are chosen by the menu when a fight starts and handed to
+  `start_match`. Tests pass none and get a fixed one.
+- Fonts are bitmap-style: use sizes in multiples of 8. Their `.import`
+  files are committed because smoothing has to be off.
 - **Controls are rebound by editing `InputMap` only** (`KeyBindings`),
   saved to `user://controls.cfg`. Menus read `MenuNav`, whose fixed
   arrows/Enter/Esc keep them usable under any layout. Add new player

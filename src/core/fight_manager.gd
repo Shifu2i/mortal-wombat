@@ -1,134 +1,159 @@
-extends Node2D
+class_name FightManager
+extends Node
 
-# Drives the sim each physics tick: sample inputs, tick characters,
-# resolve hits, check KO. Owns the TickClock frame counter and the
-# InputBuffer instance. Holds references to the two fighters set up in
-# main.tscn.
+# Owns the match. step() is the whole simulation: gather input, tick
+# fighters, separate them, resolve hits, check KOs. It is called once per
+# 60 Hz physics tick and takes no delta.
 
-const InputBufferRes := preload("res://src/core/input_buffer.gd")
-const TickClockRes := preload("res://src/core/tick_clock.gd")
-const FsmRes := preload("res://src/combat/state_machine.gd")
-const CharacterBase := preload("res://src/characters/character_base.gd")
-const SeededRngRes := preload("res://src/core/seeded_rng.gd")
+const Buffer := preload("res://src/core/input_buffer.gd")
+const Clock := preload("res://src/core/tick_clock.gd")
+const Rng := preload("res://src/core/seeded_rng.gd")
+const Fighter := preload("res://src/characters/character_base.gd")
+const FighterScene := preload("res://scenes/characters/fighter.tscn")
+const Roster := preload("res://src/characters/roster.gd")
+const Bot := preload("res://src/ai/bot_brain.gd")
 
-# Crits: 1-in-CRIT_DENOM hits double their damage. Roll comes from
-# SeededRng (see CLAUDE.md rule 3) so rollback resimulation lands the
-# same crits on every machine.
+const HUMAN: int = -1               # controller value; >= 0 is a Bot.Level
+
 const CRIT_DENOM: int = 20
 const CRIT_MULTIPLIER: int = 2
+
+const SPAWNS: Array[Vector2i] = [Vector2i(180, 170), Vector2i(300, 170)]
+# Leaving this box is a KO. The view is 480x270.
+const BLAST_ZONE: Rect2i = Rect2i(-80, -80, 640, 430)
+
 @export var rng_seed: int = 0xC0FFEE
 
-@export var blast_zone: Rect2 = Rect2(-80, -80, 640, 430)
-# Default expands the 480x270 viewport by ~80px each side. Going outside
-# this rect = KO.
+var clock: Clock = Clock.new()
+var inputs: Buffer = Buffer.new()
+var rng: Rng = Rng.new()
+var fighters: Array[Fighter] = []
+var bots: Array[Bot] = [null, null]
+var paused: bool = false
 
-var clock: TickClockRes = TickClockRes.new()
-var input_buffer: InputBufferRes
-var rng: SeededRngRes
-var fighters: Array = []  # CharacterBase
-var ko_event: String = ""  # consumed by debug overlay then cleared
-
-signal frame_advanced(frame: int)  # UI/debug only — never gameplay
-signal ko_occurred(slot: int)  # UI/debug
+# Presentation only: HUD/overlay read these, the sim never does.
+var last_event: String = ""
+var last_event_frame: int = -1000
 
 
-func _ready() -> void:
-	input_buffer = InputBufferRes.new()
-	input_buffer.name = "InputBuffer"
-	add_child(input_buffer)
-	rng = SeededRngRes.new(rng_seed)
-
-	# Discover fighters: any CharacterBase descendant.
+# Replaces the current match. Controllers are HUMAN or a Bot.Level.
+func start_match(picks: Array[int], controllers: Array[int]) -> void:
+	# A container that is already ready, so menus can start a match from
+	# their own _ready() while Main is still being set up.
+	var arena: Node = $Fighters
+	for old in fighters:
+		arena.remove_child(old)
+		old.queue_free()
 	fighters.clear()
-	for child in get_children():
-		_collect_fighters(child)
-	fighters.sort_custom(func(a, b): return a.player_slot < b.player_slot)
+	for slot in 2:
+		var f: Fighter = FighterScene.instantiate()
+		f.name = "Fighter%d" % (slot + 1)
+		f.alt_colours = slot == 1 and picks[0] == picks[1]
+		f.setup(slot, Roster.all()[picks[slot]], SPAWNS[slot])
+		arena.add_child(f)
+		fighters.append(f)
+		bots[slot] = null
+		if controllers[slot] != HUMAN:
+			bots[slot] = Bot.new(controllers[slot], rng_seed + 7919 * (slot + 1))
+	reset_round()
 
 
-func _collect_fighters(node: Node) -> void:
-	if node is CharacterBase:
-		fighters.append(node)
-	for c in node.get_children():
-		_collect_fighters(c)
+func reset_round() -> void:
+	clock.reset()
+	inputs.reset(Buffer.sample_device())
+	rng.reset(rng_seed)
+	for slot in 2:
+		fighters[slot].reset_match()
+		if bots[slot] != null:
+			bots[slot].reset(rng_seed + 7919 * (slot + 1))
+	last_event = ""
 
 
 func _physics_process(_delta: float) -> void:
-	input_buffer.sample_tick()
-	clock.advance()
-	var f_now: int = clock.frame
-
-	var p0_snap: Dictionary = input_buffer.get_snapshot(0, f_now)
-	if p0_snap.reset_pressed:
-		_reset_round()
-		frame_advanced.emit(clock.frame)
+	if paused or fighters.is_empty():
 		return
-
-	for fighter in fighters:
-		var snap: Dictionary = input_buffer.get_snapshot(fighter.player_slot, f_now)
-		fighter.tick(snap, f_now)
-
-	for attacker in fighters:
-		if not attacker.has_active_hitbox(f_now):
-			continue
-		var hb_rect: Rect2 = attacker.get_hitbox_rect()
-		for victim in fighters:
-			if victim == attacker:
-				continue
-			if attacker.hits_dealt_this_attack.has(victim.get_instance_id()):
-				continue
-			if hb_rect.intersects(victim.get_hurtbox_rect()):
-				var hb: Resource = attacker.get_active_hitbox()
-				if hb == null:
-					hb = attacker.jab
-				var is_crit: bool = rng.next_int(1, CRIT_DENOM) == 1
-				var mult: int = CRIT_MULTIPLIER if is_crit else 1
-				if is_crit:
-					ko_event = "CRIT x%d on frame %d" % [CRIT_MULTIPLIER, f_now]
-				victim.apply_hit(hb, attacker.facing, mult)
-				attacker.hits_dealt_this_attack[victim.get_instance_id()] = true
-
-	for fighter in fighters:
-		if not blast_zone.has_point(fighter.position):
-			ko_occurred.emit(fighter.player_slot)
-			ko_event = "KO P%d (#%d) frame %d" % [
-				fighter.player_slot + 1, fighter.ko_count + 1, f_now]
-			fighter.ko_and_respawn()
-
-	frame_advanced.emit(f_now)
+	if Input.is_action_just_pressed(&"reset"):
+		reset_round()
+		return
+	step()
 
 
-func _reset_round() -> void:
-	clock.reset()
-	input_buffer.reset()
-	rng.reset(rng_seed)
-	for fighter in fighters:
-		fighter.reset_to_spawn()
-	ko_event = "RESET"
+func step() -> void:
+	clock.advance()
+	var now: int = clock.frame
+	var a: Fighter = fighters[0]
+	var b: Fighter = fighters[1]
 
+	# Both inputs are read before either fighter moves, so neither side
+	# reacts to the other's current tick.
+	inputs.push(0, now, _read(0, a, b))
+	inputs.push(1, now, _read(1, b, a))
+	a.tick(inputs.held(0, now), inputs.pressed(0, now), now)
+	b.tick(inputs.held(1, now), inputs.pressed(1, now), now)
 
-func get_debug_state() -> Dictionary:
-	var p1_state_name: String = "-"
-	var p1_percent: int = 0
-	var dummy_percent: int = 0
-	var dummy_respawns: int = 0
-	var p1_input: Dictionary = {}
-	var p1_kos: int = 0
+	_separate(a, b)
+
+	# Decide both hits before applying either, so trades really trade.
+	var a_hits: bool = _connects(a, b)
+	var b_hits: bool = _connects(b, a)
+	var a_move: Resource = a.current_move()
+	var b_move: Resource = b.current_move()
+	if a_hits:
+		_land(a, a_move, b)
+	if b_hits:
+		_land(b, b_move, a)
+
 	for f in fighters:
-		if f.player_slot == 0:
-			p1_state_name = FsmRes.state_name(f.fsm.state)
-			p1_percent = f.damage_percent
-			p1_kos = f.ko_count
-			p1_input = input_buffer.get_snapshot(0, clock.frame)
-		elif f.is_dummy:
-			dummy_percent = f.damage_percent
-			dummy_respawns = f.ko_count
-	return {
-		"frame": clock.frame,
-		"p1_state": p1_state_name,
-		"p1_percent": p1_percent,
-		"p1_kos": p1_kos,
-		"dummy_percent": dummy_percent,
-		"dummy_kos": dummy_respawns,
-		"input": p1_input,
-		"ko": ko_event,
-	}
+		if not BLAST_ZONE.has_point(Vector2i(f.px(), f.py())):
+			f.ko()
+			_announce("KO!")
+
+
+func _read(slot: int, me: Fighter, foe: Fighter) -> int:
+	if bots[slot] != null:
+		return bots[slot].think(me, foe)
+	return Buffer.sample_device()
+
+
+# Overlapping grounded fighters slide apart at 1 px/tick each. Moves that
+# drive the body (rolls, leaps) are allowed to pass through.
+func _separate(a: Fighter, b: Fighter) -> void:
+	a.push_x = 0
+	b.push_x = 0
+	if not (a.grounded and b.grounded):
+		return
+	if _is_driving(a) or _is_driving(b):
+		return
+	var dx: int = b.fixed_position_x - a.fixed_position_x
+	var dy: int = b.fixed_position_y - a.fixed_position_y
+	if (absi(dx) < (a.stats.half_w + b.stats.half_w) * Fighter.FX_ONE
+			and absi(dy) < (a.stats.half_h + b.stats.half_h) * Fighter.FX_ONE):
+		a.push_x = -1 if dx >= 0 else 1
+		b.push_x = -a.push_x
+
+
+static func _is_driving(f: Fighter) -> bool:
+	return f.move_index >= 0 and f.current_move().drive_x != 0
+
+
+static func _connects(attacker: Fighter, victim: Fighter) -> bool:
+	return (attacker.hitbox_live() and victim.invuln == 0
+		and attacker.hitbox_overlaps(victim))
+
+
+func _land(attacker: Fighter, move: Resource, victim: Fighter) -> void:
+	var damage: int = attacker.move_damage
+	if rng.next_int(1, CRIT_DENOM) == 1:
+		damage *= CRIT_MULTIPLIER
+		_announce("CRIT x%d" % CRIT_MULTIPLIER)
+	attacker.last_hit_frame = clock.frame
+	victim.apply_hit(move, damage, attacker.move_angle)
+
+
+func _announce(text: String) -> void:
+	last_event = text
+	last_event_frame = clock.frame
+
+
+func state_hash() -> int:
+	return hash([clock.frame, fighters[0].state_hash(), fighters[1].state_hash()])

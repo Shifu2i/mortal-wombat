@@ -2,11 +2,13 @@
 
 ## Loop
 
-Pick a fighter, a rival and a skill level on the start screen. Hits raise
-your opponent's percentage, and a higher percentage means they fly
-further. Leaving the blast zone is a KO: you respawn at 0% with one second
-of invulnerability. Respawns are unlimited. R restarts, Esc goes back to
-the start screen.
+From the title screen, pick a fighter, a rival, a skill level and a place. Hits drain
+the opponent's health bar. An empty bar is a KO: they are knocked down, then
+get up at full health with one second of invulnerability, and you score.
+There is no limit on KOs. R restarts and Esc pauses.
+
+The arena is one flat floor with invisible walls at the screen edges.
+Nobody can be launched out.
 
 ## Controls
 
@@ -19,11 +21,11 @@ the start screen.
 | special       | U                 | left shoulder     |
 | block         | K (hold, on ground) | right shoulder  |
 | restart       | R                 | start             |
-| start screen  | Esc               | back              |
+| pause / back  | Esc               | back              |
 | debug view    | F3                | —                 |
 
 These are the defaults, set in `project.godot`. Players can change all of
-them except Esc, Back and F3 under "Change controls" on the start screen.
+them except Esc, Back and F3 on the Controls page.
 In the air, light and heavy attacks aim
 in 8 directions and deal +5 damage.
 
@@ -36,6 +38,41 @@ Numbers live in `src/characters/roster.gd` and are first-pass placeholders.
 | Wombat   | All-rounder | Bite    | Kick       | Barrel Roll: fast ground charge |
 | Kangaroo | Fast, light | One-Two | Tail Kick  | Boomer Leap: rising kick, once per airtime, also the recovery |
 | Saltie   | Slow, heavy | Snap    | Tail Sweep | Death Roll: ground charge that hits several times |
+| Drop Bear | Ambusher   | Claw Swipe | Fang Lunge | Sky Drop: climb out of sight, steer, fall on them |
+| Platypus | Hit and run | Bill Jab | Tail Slap  | Venom Spur: lunging kick that poisons |
+
+**Sky Drop.** Untouchable while climbing and hanging. Steer with left and
+right, press special again to let go early. A red marker shows where it will
+land, and landing leaves the bear open for about half a second.
+
+**Poison.** 1 health every 0.4 seconds for 4.8 seconds. Refreshes rather
+than stacking, does nothing if the spur is blocked, and stops at 1 health,
+so someone still has to land the last hit.
+
+## Menus
+
+Outback road signs: timber planks, yellow for the selected one. Title,
+fighter select, settings, controls, how to play and pause. Keyboard, pad and
+mouse all work. Bots spar behind the title. Settings cover fullscreen,
+screen shake, hit flashes and weather, and are saved.
+
+## Habitats
+
+| Place        | Home of   |
+|--------------|-----------|
+| High Country | Wombat    |
+| Outback      | Kangaroo  |
+| Billabong    | Saltie    |
+| Gum Forest   | Drop Bear |
+| Fern Creek   | Platypus  |
+
+Fights default to the rival's home; "Place" overrides
+it. Scenery only, the arena is identical everywhere.
+
+## Combos
+
+Each extra hit on an already stunned fighter stuns for 30% less, down to
+15%. Without that, walls would allow endless corner combos.
 
 ## Block
 
@@ -64,11 +101,7 @@ launch_angle = hitbox.angle  # degrees, measured from +x axis
 hitstun_frames = floor(launch_speed * 0.4)
 ```
 
-`damage_percent` is the victim's percentage AFTER the hit's damage is
-added.
+`damage_percent` is the share of their health the victim has lost, AFTER
+the hit. So launches grow as a fighter gets hurt, up to 100.
 
 Launch speed in px/tick is `launch_speed / 20`, divided by fighter weight.
-
-## KO
-
-The blast zone extends 80 px past the 480x270 view on every side.

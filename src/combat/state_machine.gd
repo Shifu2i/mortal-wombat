@@ -4,10 +4,10 @@ extends RefCounted
 # Tracks a fighter's state and when it was entered. Behaviour lives in
 # character_base. Which attack is running is character_base.move_index.
 
-enum State { IDLE, RUN, JUMP_RISE, FALL, ATTACK, BLOCK, HITSTUN }
+enum State { IDLE, RUN, JUMP_RISE, FALL, ATTACK, BLOCK, HITSTUN, KO }
 
 const NAMES: PackedStringArray = [
-	"IDLE", "RUN", "JUMP", "FALL", "ATTACK", "BLOCK", "HITSTUN"]
+	"IDLE", "RUN", "JUMP", "FALL", "ATTACK", "BLOCK", "HITSTUN", "KO"]
 
 var state: int = State.IDLE
 var entered_on_frame: int = 0

@@ -62,6 +62,21 @@ func impact(at: Vector2, heft: float, blocked: bool) -> void:
 		cam.shake((1.0 + 2.2 * heft) * (0.5 if blocked else 1.0))
 
 
+# Heavy landing.
+func slam(at: Vector2) -> void:
+	dust(at, 0.0, 12)
+	_add(Kind.RING, at, Vector2.ZERO, 0.28, 30.0, Color(1.0, 0.93, 0.78, 0.8))
+	var cam: Node = get_tree().get_first_node_in_group(&"stage_camera")
+	if cam != null:
+		cam.shake(5.0)
+
+
+# Venom rising off a poisoned fighter. `n` varies the drift.
+func bubble(at: Vector2, n: int) -> void:
+	_add(Kind.DUST, at + Vector2(((n * 7) % 5 - 2) * 4.0, 0), Vector2(((n * 3) % 3 - 1) * 8.0, -26.0),
+		0.6, 1.3 + 0.4 * (n % 2), Color(0.62, 0.95, 0.3, 0.9))
+
+
 # Crescent sweeping through a melee hitbox. `reach` points from the
 # fighter to the hitbox centre.
 func swoosh(from: Vector2, reach: Vector2, height: float) -> void:

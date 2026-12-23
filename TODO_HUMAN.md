@@ -34,11 +34,11 @@ you complete them.
 
 - [ ] Play each fighter against Easy, Medium and Hard. Bots measure
       balance against bots, not whether it is fun or fair for a person.
-- [ ] Judge the three fighters' numbers in `src/characters/roster.gd`,
-      Saltie most of all: bots win least with it.
+- [ ] Judge the five fighters' numbers in `src/characters/roster.gd`, and
+      whether fights last about the right time (health is per fighter).
 - [ ] Try a real gamepad. Special and block moved to the shoulders; they
       were on Back and Guide, and the OS usually intercepts Guide.
-- [ ] Decide whether platforms should be pass-through. They are solid.
+- [ ] Check that Sky Drop feels dodgeable and poison is not annoying.
 
 ## Art
 
@@ -47,6 +47,7 @@ Fighters are animated polygon rigs, one script each in `src/visual/`.
 - [ ] For sprite sheets, write a rig that extends `fighter_rig.gd` and
       drives an `AnimatedSprite2D`, then point the fighter's `rig` entry
       in `roster.gd` at it. Nothing else changes.
-- [ ] Painted stage: replace `assets/stage/test_stage.png` (520x310, top
-      left at -20,-20) and leave the collision bodies alone.
-- [ ] Pixel font. The default one blurs a little when scaled up.
+- [ ] Painted stages: replace any PNG in `assets/stage/` (520x310, top left
+      at -20,-20, fighters stand at y = 232 in the image).
+- [ ] Music and sound effects. There is no audio yet, so Settings has no
+      volume control; add one with the first sound.

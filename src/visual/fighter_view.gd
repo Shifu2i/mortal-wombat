@@ -2,18 +2,18 @@ class_name FighterView
 extends Node2D
 
 # Everything on screen that belongs to one fighter: the rig, its shadow,
-# the percentage and the stamina bar. Reads the fighter, never writes it.
+# the stamina bar and the drop marker. Reads the fighter, never writes it.
 
 const Fighter := preload("res://src/characters/character_base.gd")
+# Top of the stage floor. The tests check it against test_stage.tscn.
+const FLOOR_TOP: int = 212
 const ALT_TINT: Color = Color(0.70, 0.86, 1.12)
 
 @onready var _shadow: Polygon2D = $Shadow
-@onready var _percent: Label = $Percent
 @onready var _bar_bg: ColorRect = $StaminaBg
 @onready var _bar: ColorRect = $StaminaBar
 
 var _fighter: Fighter = null
-var _shown_percent: int = -1
 
 
 func _ready() -> void:
@@ -28,14 +28,9 @@ func _ready() -> void:
 	var top: float = -_fighter.stats.half_h - 14.0
 	_bar_bg.position.y = top
 	_bar.position.y = top + 1.0
-	_percent.position.y = top - 16.0
 
 
 func _process(_delta: float) -> void:
-	if _fighter.damage_percent != _shown_percent:
-		_shown_percent = _fighter.damage_percent
-		_percent.text = "%d%%" % _shown_percent
-
 	# Only show stamina when it is telling you something.
 	var ratio: float = float(_fighter.stamina) / Fighter.STAMINA_MAX
 	var show: bool = ratio < 1.0 or _fighter.block_lockout > 0
@@ -53,3 +48,18 @@ func _process(_delta: float) -> void:
 	_shadow.visible = _fighter.grounded
 	_shadow.position.y = _fighter.stats.half_h
 	_shadow.scale.x = _fighter.stats.half_w / 12.0
+	queue_redraw()
+
+
+# Marks where a sky drop will land, so it can be dodged.
+func _draw() -> void:
+	var phase: int = _fighter.sky_phase
+	if phase != Fighter.SkyPhase.HANG and phase != Fighter.SkyPhase.DROP:
+		return
+	var at: Vector2 = Vector2(0, FLOOR_TOP - _fighter.position.y)
+	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.02)
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.28))
+	draw_circle(Vector2.ZERO, 18.0, Color(0.9, 0.12, 0.1, 0.35 + 0.25 * pulse))
+	draw_arc(Vector2.ZERO, 21.0 + 3.0 * pulse, 0.0, TAU, 24, Color(1.0, 0.35, 0.25, 0.95), 2.5)
+	draw_set_transform(at + Vector2(0, -14.0 - 3.0 * pulse))
+	draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(5, 0), Vector2(0, 7)]), Color(1.0, 0.4, 0.3))

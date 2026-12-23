@@ -6,23 +6,27 @@ extends RefCounted
 const Stats := preload("res://src/characters/fighter_stats.gd")
 const WombatRig := preload("res://src/visual/wombat_rig.gd")
 const KangarooRig := preload("res://src/visual/kangaroo_rig.gd")
+const Habitat := preload("res://src/visual/habitat.gd")
+const DropBearRig := preload("res://src/visual/drop_bear_rig.gd")
+const PlatypusRig := preload("res://src/visual/platypus_rig.gd")
 const CrocodileRig := preload("res://src/visual/crocodile_rig.gd")
 
-enum { WOMBAT, KANGAROO, CROCODILE }
+enum { WOMBAT, KANGAROO, CROCODILE, DROP_BEAR, PLATYPUS }
 
 static var _all: Array[Resource] = []
 
 
 static func all() -> Array[Resource]:
 	if _all.is_empty():
-		_all = [_wombat(), _kangaroo(), _crocodile()]
+		_all = [_wombat(), _kangaroo(), _crocodile(), _drop_bear(), _platypus()]
 	return _all
 
 
-# All-rounder. Numbers match the original Phase 1 prototype exactly.
+# All-rounder. Moves match the original Phase 1 prototype.
 static func _wombat() -> Resource:
 	return Stats.make({
-		"display_name": "Wombat", "rig": WombatRig,
+		"display_name": "Wombat", "max_health": 200, "rig": WombatRig,
+		"home": Habitat.Place.HIGH_COUNTRY,
 		"blurb": "All-rounder. Rolls through trouble.",
 		"moves": [
 			{"move_name": "Bite", "anim": &"bite"},
@@ -41,11 +45,12 @@ static func _wombat() -> Resource:
 	})
 
 
-# Fast and floaty with the best recovery, but light: dies early.
+# Fast and floaty, but light and low on health.
 static func _kangaroo() -> Resource:
 	return Stats.make({
-		"display_name": "Kangaroo", "rig": KangarooRig,
-		"blurb": "Fast and floaty. Light, so KO'd early.",
+		"display_name": "Kangaroo", "max_health": 172, "rig": KangarooRig,
+		"home": Habitat.Place.OUTBACK,
+		"blurb": "Fast and floaty. Light, with less health.",
 		"half_w": 10, "half_h": 22, "weight_pct": 86,
 		"walk": 265, "jump": 460, "double_jump": 400, "gravity": 21, "max_fall": 480,
 		"moves": [
@@ -73,7 +78,8 @@ static func _kangaroo() -> Resource:
 # Slow and hard to launch. Everything it lands hurts.
 static func _crocodile() -> Resource:
 	return Stats.make({
-		"display_name": "Saltie", "rig": CrocodileRig,
+		"display_name": "Saltie", "max_health": 260, "rig": CrocodileRig,
+		"home": Habitat.Place.BILLABONG,
 		"blurb": "Slow heavyweight. Hard to launch.",
 		"half_w": 16, "half_h": 16, "weight_pct": 138,
 		"walk": 168, "jump": 420, "double_jump": 370, "gravity": 24, "max_fall": 580,
@@ -95,5 +101,66 @@ static func _crocodile() -> Resource:
 				"offset_px": Vector2i(6, 0),
 				"aimable": false, "ground_only": true,
 				"rehit_every": 8, "drive_x": 270},
+		],
+	})
+
+
+# Ambusher. Vanishes upward, then lands on you. Slow on foot, and a missed
+# drop leaves it wide open.
+static func _drop_bear() -> Resource:
+	return Stats.make({
+		"display_name": "Drop Bear", "max_health": 178, "rig": DropBearRig,
+		"home": Habitat.Place.GUM_FOREST,
+		"blurb": "Ambusher. Climbs out of sight, lands on you.",
+		"half_w": 12, "half_h": 19, "weight_pct": 106,
+		"walk": 180, "jump": 430, "double_jump": 370, "gravity": 21, "max_fall": 540,
+		"moves": [
+			{"move_name": "Claw Swipe", "anim": &"claw",
+				"startup": 4, "active_end": 7, "total": 13,
+				"damage": 8, "base_knockback": 29,
+				"size_px": Vector2i(24, 20), "offset_px": Vector2i(15, -6),
+				"reach_px": 17},
+			{"move_name": "Fang Lunge", "anim": &"bite",
+				"startup": 8, "active_end": 13, "total": 25,
+				"damage": 14, "base_knockback": 46, "knockback_scale_pct": 125,
+				"angle_degrees": 38, "size_px": Vector2i(24, 18),
+				"offset_px": Vector2i(17, -7), "reach_px": 19},
+			{"move_name": "Sky Drop", "anim": &"sky",
+				"startup": 12, "active_end": 110, "total": 110,
+				"damage": 14, "base_knockback": 50, "knockback_scale_pct": 120,
+				"angle_degrees": 55, "size_px": Vector2i(40, 34),
+				"offset_px": Vector2i(0, 4),
+				"aimable": false, "once_per_air": true, "sky_drop": true,
+				"ai_range": Vector2i(60, 320)},
+		],
+	})
+
+
+# Hit and run. Weak blows, but the venom keeps working after it leaves.
+static func _platypus() -> Resource:
+	return Stats.make({
+		"display_name": "Platypus", "max_health": 165, "rig": PlatypusRig,
+		"home": Habitat.Place.FERN_CREEK,
+		"blurb": "Hit and run. Poison keeps hurting you.",
+		"half_w": 14, "half_h": 15, "weight_pct": 90,
+		"walk": 235, "jump": 430, "double_jump": 380, "gravity": 21, "max_fall": 490,
+		"moves": [
+			{"move_name": "Bill Jab", "anim": &"bite",
+				"startup": 3, "active_end": 6, "total": 11,
+				"damage": 6, "base_knockback": 26,
+				"size_px": Vector2i(22, 14), "offset_px": Vector2i(19, -4),
+				"reach_px": 18},
+			{"move_name": "Tail Slap", "anim": &"tail",
+				"startup": 7, "active_end": 11, "total": 22,
+				"damage": 12, "base_knockback": 44, "knockback_scale_pct": 125,
+				"angle_degrees": 48, "size_px": Vector2i(30, 18),
+				"offset_px": Vector2i(20, 0), "reach_px": 21},
+			{"move_name": "Venom Spur", "anim": &"spur",
+				"startup": 6, "active_end": 16, "total": 28,
+				"damage": 5, "base_knockback": 24, "knockback_scale_pct": 60,
+				"angle_degrees": 40, "size_px": Vector2i(26, 22),
+				"offset_px": Vector2i(12, 2),
+				"aimable": false, "once_per_air": true, "drive_x": 340,
+				"poison": 288},
 		],
 	})

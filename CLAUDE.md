@@ -83,18 +83,35 @@ locked decisions and `docs/design.md` for mechanics.
 - Fighters are on physics layer 2 and collide only with the stage (layer
   1). `FightManager._separate` nudges overlapping grounded fighters
   apart; body-blocking let them wedge or stand on each other.
+- **KOs come from health, not ring-outs.** The formula's
+  `damage_percent` is now percent of health lost (`hurt_pct()`). Combo
+  stun decay in `character_base` exists because walls allow corner
+  infinites; the tests mash each fighter in the corner to check.
+- Sky drop runs on its own phases (`SkyPhase`), not `startup`/`total`.
+  `hittable()` is the single place that says who can be hit.
 - Hits for a tick are all decided before any is applied, otherwise slot
   0 wins every trade.
-- **Stage art is baked.** Edit `art_src/stage_source.tscn`, then run
-  `art_src/bake_stage.gd`. Collision lives in `test_stage.tscn`, and the
-  bot's `PLATFORMS` table must match it (the tests check).
+- **Habitats** are backdrops only (`src/visual/habitat.gd`); every place
+  shares the same floor and walls, so stage choice never affects a fight.
+  Four are painted by `art_src/make_habitats.py` (needs Pillow). The High
+  Country one is baked: edit `art_src/stage_source.tscn`, then run
+  `art_src/bake_stage.gd`. Collision (floor and two side walls) lives in
+  `test_stage.tscn`.
+- **Menus**: `game_menu.gd` decides which page shows; each page extends
+  `menu_page.gd`, which owns input, mouse and the road-sign drawing. Pausing
+  is `get_tree().paused`; the menu runs always. `Settings` is presentation
+  only and must never reach the sim.
+- **Match seeds** are chosen by the menu when a fight starts and handed to
+  `start_match`. Tests pass none and get a fixed one.
+- Fonts are bitmap-style: use sizes in multiples of 8. Their `.import`
+  files are committed because smoothing has to be off.
 - **Controls are rebound by editing `InputMap` only** (`KeyBindings`),
   saved to `user://controls.cfg`. Menus read `MenuNav`, whose fixed
   arrows/Enter/Esc keep them usable under any layout. Add new player
   actions to `KeyBindings.ACTIONS`.
 - **Tests**: `godot --headless -s res://tests/run_tests.gd`. Run them
   after any sim change; the determinism check compares every tick of
-  two runs. `-- --bench` times the sim, `-- --ladder N` (0-6) plays bot
+  two runs. `-- --bench` times the sim, `-- --ladder N` (0-13) plays bot
   matchups for balance.
 - **Web build**: when only game files change, `godot --headless
   --export-pack "Web" web/play/index.pck` is enough and needs no export
@@ -105,7 +122,7 @@ locked decisions and `docs/design.md` for mechanics.
   again. Without an explicit `sync_to_physics_engine()` after the
   teleport, the next `move_and_slide` operates from the *old*
   position and drags the visible position right back to where it
-  was. `character_base.ko_and_respawn()` calls
+  was. `character_base._respawn()` calls
   `sync_to_physics_engine()` for this reason.
 - **Visual FX** are drawn by one pooled node, `FxLayer`. They use
   `delta` and floats, which is fine because nothing in the sim reads

@@ -32,6 +32,27 @@ const STAMINA_COST_PER_DAMAGE: int = 4
 const STAMINA_MIN_TO_BLOCK: int = 20
 const SHIELD_BREAK_LOCKOUT: int = 90
 
+# Poison: 1 health every POISON_EVERY ticks. Refreshes, never stacks, and
+# stops at 1 health, so someone still has to land the last hit.
+const POISON_EVERY: int = 24
+
+# Each further hit on an already stunned fighter stuns for less. Without
+# this, the walls allow endless corner combos.
+const COMBO_STUN_LOSS_PCT: int = 30
+const COMBO_STUN_MIN_PCT: int = 15
+const KO_TICKS: int = 80            # knockdown before respawning
+
+# Sky drop phases. RISE and HANG are out of reach; LAND is the long recovery that makes a miss punishable.
+enum SkyPhase { NONE, WINDUP, RISE, HANG, DROP, LAND }
+const SKY_Y: int = -50              # px, above the view, on screen only as a marker
+const SKY_RISE: int = 1000          # 1/100 px per tick
+const SKY_FALL: int = 1100
+const SKY_STEER: int = 320
+const SKY_HANG_MAX: int = 50
+const SKY_LAND_LAG: int = 34
+const SKY_EDGE: int = 20            # keeps the drop over the stage
+const VIEW_WIDTH: int = 480
+
 # --- identity, fixed for the match ---
 var stats: Stats = null
 var slot: int = 0
@@ -45,8 +66,9 @@ var _max_fall_fx: int = 0
 # --- simulation state ---
 var fsm: Fsm = Fsm.new()
 var frame: int = 0
-var damage_percent: int = 0
+var health: int = 0
 var falls: int = 0                  # times KO'd
+var combo: int = 0                  # hits taken without recovering
 var facing: int = 1
 var grounded: bool = false
 var jumps_used: int = 0
@@ -62,6 +84,9 @@ var move_angle: int = 0
 var move_damage: int = 0
 var last_hit_frame: int = -1        # when this move last connected
 var air_special_used: bool = false
+var poison: int = 0
+var sky_phase: int = SkyPhase.NONE
+var sky_since: int = 0             # frame this phase began
 
 # --- counters the rig diffs to notice events; the sim never reads them ---
 var hits_taken: int = 0
@@ -101,21 +126,26 @@ func reset_match() -> void:
 	invuln = 0
 
 
-func ko() -> void:
-	falls += 1
-	_respawn()
+# Health lost, as a percentage: the damage_percent of the knockback formula.
+func hurt_pct() -> int:
+	return (stats.max_health - health) * 100 / stats.max_health
+
+
+func is_ko() -> bool:
+	return fsm.state == Fsm.State.KO
 
 
 func _respawn() -> void:
 	fixed_position_x = _spawn_fx.x
 	fixed_position_y = _spawn_fx.y
 	# Without this the physics server keeps the old position and drags the
-	# fighter straight back into the blast zone. See CLAUDE.md.
+	# fighter straight back to it. See CLAUDE.md.
 	sync_to_physics_engine()
 	velocity.x = 0
 	velocity.y = 0
 	facing = 1 if slot == 0 else -1
-	damage_percent = 0
+	health = stats.max_health
+	combo = 0
 	grounded = false
 	jumps_used = 0
 	hitstun = 0
@@ -124,6 +154,7 @@ func _respawn() -> void:
 	block_lockout = 0
 	push_x = 0
 	air_special_used = false
+	poison = 0
 	_end_move()
 	fsm.restart(Fsm.State.FALL, frame)
 
@@ -158,10 +189,23 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		air_special_used = false
 	if invuln > 0:
 		invuln -= 1
+	if poison > 0:
+		poison -= 1
+		if poison % POISON_EVERY == 0:
+			health = maxi(1, health - 1)
 
 	var move_x: int = Bits.axis_x(bits)
 
-	if hitstun > 0:
+	if fsm.state != Fsm.State.HITSTUN:
+		combo = 0
+
+	if fsm.state == Fsm.State.KO:
+		if grounded:
+			vx = 0
+		if state_frame() >= KO_TICKS:
+			_respawn()
+			return
+	elif hitstun > 0:
 		# No control: launch momentum carries.
 		hitstun -= 1
 		if hitstun == 0 and fsm.state != Fsm.State.BLOCK:
@@ -169,7 +213,11 @@ func tick(bits: int, pressed: int, now: int) -> void:
 	elif fsm.state == Fsm.State.ATTACK:
 		var move: Resource = current_move()
 		var f: int = state_frame()
-		if f >= move.total:
+		if sky_phase != SkyPhase.NONE:
+			var fly: Vector2i = _tick_sky_drop(move, move_x, pressed)
+			vx = fly.x
+			vy = fly.y
+		elif f >= move.total:
 			_settle()
 		elif move.drive_x != 0:
 			if f >= move.startup:
@@ -239,6 +287,8 @@ func _begin_move(index: int, bits: int) -> void:
 	if move.once_per_air:
 		air_special_used = true
 	fsm.restart(Fsm.State.ATTACK, frame)
+	if move.sky_drop:
+		_enter_sky(SkyPhase.WINDUP)
 
 	# Aim is baked in at the press, so facing is locked for the swing.
 	move_damage = move.damage
@@ -256,6 +306,44 @@ func _begin_move(index: int, bits: int) -> void:
 func _end_move() -> void:
 	move_index = -1
 	last_hit_frame = -1
+	_enter_sky(SkyPhase.NONE)
+
+
+func _enter_sky(phase: int) -> void:
+	sky_phase = phase
+	sky_since = frame
+
+
+# Returns this tick's velocity.
+func _tick_sky_drop(move: Resource, move_x: int, pressed: int) -> Vector2i:
+	var held: int = frame - sky_since
+	if sky_phase == SkyPhase.WINDUP and held >= move.startup:
+		_enter_sky(SkyPhase.RISE)
+	elif sky_phase == SkyPhase.RISE and py() <= SKY_Y:
+		_enter_sky(SkyPhase.HANG)
+	elif sky_phase == SkyPhase.HANG and (held >= SKY_HANG_MAX or pressed & Bits.SPECIAL):
+		_enter_sky(SkyPhase.DROP)
+	elif sky_phase == SkyPhase.DROP and grounded:
+		_enter_sky(SkyPhase.LAND)
+	elif sky_phase == SkyPhase.LAND and held >= SKY_LAND_LAG:
+		_settle()
+
+	match sky_phase:
+		SkyPhase.RISE:
+			return Vector2i(0, -Stats.to_fx(SKY_RISE))
+		SkyPhase.HANG:
+			var next: int = px() + move_x * SKY_STEER / 100
+			if next < SKY_EDGE or next > VIEW_WIDTH - SKY_EDGE:
+				move_x = 0
+			return Vector2i(Stats.to_fx(SKY_STEER) * move_x, 0)
+		SkyPhase.DROP:
+			return Vector2i(0, Stats.to_fx(SKY_FALL))
+	return Vector2i(0, _gravity_fx)
+
+
+# False while nothing can touch this fighter.
+func hittable() -> bool:
+	return invuln == 0 and not is_ko() and sky_phase != SkyPhase.RISE and sky_phase != SkyPhase.HANG
 
 
 # Degrees for an 8-way direction (screen space, +y down). 0 = right, 90 = up.
@@ -296,6 +384,8 @@ func _locomotion(move_x: int, vy: int) -> void:
 func hitbox_live() -> bool:
 	if fsm.state != Fsm.State.ATTACK:
 		return false
+	if sky_phase != SkyPhase.NONE:
+		return sky_phase == SkyPhase.DROP and last_hit_frame < 0
 	var move: Resource = stats.moves[move_index]
 	var f: int = state_frame()
 	if f < move.startup or f >= move.active_end:
@@ -317,12 +407,15 @@ func apply_hit(move: Resource, damage: int, angle: int) -> void:
 	var blocked: bool = fsm.state == Fsm.State.BLOCK
 	if blocked:
 		damage = maxi(1, damage / BLOCK_DAMAGE_DIVISOR)
-	damage_percent += damage
+	health = maxi(0, health - damage)
 
-	var milli: int = Kb.launch_milli(damage_percent, move.damage,
+	var milli: int = Kb.launch_milli(hurt_pct(), move.damage,
 		move.knockback_scale_pct, move.base_knockback)
 	var speed: int = Kb.speed_fx(milli, stats.weight_pct)
 	hitstun = Kb.hitstun(milli)
+	if fsm.state == Fsm.State.HITSTUN:
+		combo += 1
+		hitstun = maxi(1, hitstun * maxi(COMBO_STUN_MIN_PCT, 100 - combo * COMBO_STUN_LOSS_PCT) / 100)
 	if blocked:
 		speed /= BLOCK_KB_DIVISOR
 		hitstun = maxi(1, hitstun / BLOCK_HITSTUN_DIVISOR)
@@ -333,6 +426,15 @@ func apply_hit(move: Resource, damage: int, angle: int) -> void:
 	else:
 		_end_move()
 		fsm.restart(Fsm.State.HITSTUN, frame)
+		if move.poison > 0:
+			poison = move.poison
+
+	if health == 0:
+		_end_move()
+		hitstun = 0
+		poison = 0
+		falls += 1
+		fsm.restart(Fsm.State.KO, frame)
 
 	var radians: int = SGFixed.deg_to_rad(angle * FX_ONE)
 	velocity.x = SGFixed.mul(SGFixed.cos(radians), speed)
@@ -347,5 +449,6 @@ func apply_hit(move: Resource, damage: int, angle: int) -> void:
 # mean they have not diverged.
 func state_hash() -> int:
 	return hash([fixed_position_x, fixed_position_y, velocity.x, velocity.y,
-		fsm.state, fsm.entered_on_frame, damage_percent, falls, facing, jumps_used,
-		hitstun, invuln, stamina, block_lockout, move_index, last_hit_frame])
+		fsm.state, fsm.entered_on_frame, health, falls, combo, facing, jumps_used,
+		hitstun, invuln, stamina, block_lockout, move_index, last_hit_frame,
+		poison, sky_phase, sky_since])

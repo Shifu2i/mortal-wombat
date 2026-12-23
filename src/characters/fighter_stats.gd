@@ -10,10 +10,12 @@ enum { LIGHT, HEAVY, SPECIAL }
 
 @export var display_name: String = "Fighter"
 @export var blurb: String = ""
+@export var home: int = 0                   # Habitat.Place
 @export var rig: Script = null
 
 @export var half_w: int = 12
 @export var half_h: int = 20
+@export var max_health: int = 200
 @export var weight_pct: int = 100
 
 @export var walk: int = 200

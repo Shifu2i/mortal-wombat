@@ -2,7 +2,7 @@ class_name FightManager
 extends Node
 
 # Owns the match. step() is the whole simulation: gather input, tick
-# fighters, separate them, resolve hits, check KOs. It is called once per
+# fighters, separate them, resolve hits. It is called once per
 # 60 Hz physics tick and takes no delta.
 
 const Buffer := preload("res://src/core/input_buffer.gd")
@@ -19,8 +19,6 @@ const CRIT_DENOM: int = 20
 const CRIT_MULTIPLIER: int = 2
 
 const SPAWNS: Array[Vector2i] = [Vector2i(180, 170), Vector2i(300, 170)]
-# Leaving this box is a KO. The view is 480x270.
-const BLAST_ZONE: Rect2i = Rect2i(-80, -80, 640, 430)
 
 @export var rng_seed: int = 0xC0FFEE
 
@@ -29,15 +27,16 @@ var inputs: Buffer = Buffer.new()
 var rng: Rng = Rng.new()
 var fighters: Array[Fighter] = []
 var bots: Array[Bot] = [null, null]
-var paused: bool = false
 
 # Presentation only: HUD/overlay read these, the sim never does.
 var last_event: String = ""
 var last_event_frame: int = -1000
 
 
-# Replaces the current match. Controllers are HUMAN or a Bot.Level.
-func start_match(picks: Array[int], controllers: Array[int]) -> void:
+# Replaces the current match. Controllers are HUMAN or a Bot.Level. The same
+# seed and inputs always give the same match.
+func start_match(picks: Array[int], controllers: Array[int], seed: int = 0xC0FFEE) -> void:
+	rng_seed = seed
 	# A container that is already ready, so menus can start a match from
 	# their own _ready() while Main is still being set up.
 	var arena: Node = $Fighters
@@ -70,9 +69,9 @@ func reset_round() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if paused or fighters.is_empty():
+	if fighters.is_empty():
 		return
-	if Input.is_action_just_pressed(&"reset"):
+	if bots[0] == null and Input.is_action_just_pressed(&"reset"):
 		reset_round()
 		return
 	step()
@@ -103,11 +102,6 @@ func step() -> void:
 	if b_hits:
 		_land(b, b_move, a)
 
-	for f in fighters:
-		if not BLAST_ZONE.has_point(Vector2i(f.px(), f.py())):
-			f.ko()
-			_announce("KO!")
-
 
 func _read(slot: int, me: Fighter, foe: Fighter) -> int:
 	if bots[slot] != null:
@@ -137,7 +131,7 @@ static func _is_driving(f: Fighter) -> bool:
 
 
 static func _connects(attacker: Fighter, victim: Fighter) -> bool:
-	return (attacker.hitbox_live() and victim.invuln == 0
+	return (attacker.hitbox_live() and victim.hittable()
 		and attacker.hitbox_overlaps(victim))
 
 
@@ -147,7 +141,14 @@ func _land(attacker: Fighter, move: Resource, victim: Fighter) -> void:
 		damage *= CRIT_MULTIPLIER
 		_announce("CRIT x%d" % CRIT_MULTIPLIER)
 	attacker.last_hit_frame = clock.frame
-	victim.apply_hit(move, damage, attacker.move_angle)
+	var angle: int = attacker.move_angle
+	if move.sky_drop:
+		# Bursts outward from the landing point, whichever way they faced.
+		var away: bool = victim.fixed_position_x >= attacker.fixed_position_x
+		angle = move.angle_degrees if away else 180 - move.angle_degrees
+	victim.apply_hit(move, damage, angle)
+	if victim.is_ko():
+		_announce("KO!")
 
 
 func _announce(text: String) -> void:

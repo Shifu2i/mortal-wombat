@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Headless checks:  godot --headless -s res://tests/run_tests.gd
-# Add "-- --bench" for sim timing or "-- --ladder N" (0-6) for bot win rates.
+# Add "-- --bench" for sim timing or "-- --ladder N" (0-13) for bot win rates.
 
 const Manager := preload("res://src/core/fight_manager.gd")
 const Bits := preload("res://src/core/input_bits.gd")
@@ -9,7 +9,9 @@ const Fsm := preload("res://src/combat/state_machine.gd")
 const Kb := preload("res://src/combat/knockback.gd")
 const Fighter := preload("res://src/characters/character_base.gd")
 const Roster := preload("res://src/characters/roster.gd")
+const View := preload("res://src/visual/fighter_view.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
+const Settings := preload("res://src/ui/settings.gd")
 const Bindings := preload("res://src/ui/key_bindings.gd")
 const Stats := preload("res://src/characters/fighter_stats.gd")
 
@@ -35,7 +37,7 @@ func _process(_delta: float) -> bool:
 		return false
 	m = current_scene
 	m.set_physics_process(false)
-	m.get_node("Select").visible = false
+	m.get_node("Menu").process_mode = Node.PROCESS_MODE_DISABLED
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if "--bench" in args:
 		_bench()
@@ -54,16 +56,22 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	_test_menus()
+	_test_settings()
 	_test_bindings()
 	_test_knockback()
 	_test_aim()
-	_test_platforms()
+	_test_stage()
 	_test_settle_and_menu_input()
 	_test_moves()
 	_test_trade()
 	_test_block()
 	_test_ko_and_reset()
+	_test_walls()
+	_test_no_infinite()
 	_test_multihit()
+	_test_sky_drop()
+	_test_poison()
 	_test_determinism()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -79,6 +87,10 @@ func script_input(slot: int, steps: Dictionary) -> void:
 	m.bots[slot] = s
 
 
+func lost(f: Fighter) -> int:
+	return f.stats.max_health - f.health
+
+
 func run(ticks: int) -> void:
 	for i in ticks:
 		m.step()
@@ -90,6 +102,56 @@ func place(f: Fighter, x: int, y: int = -1) -> void:
 	if y >= 0:
 		f.fixed_position_y = y << 16
 	f.sync_to_physics_engine()
+
+
+# Walks every route through the menus.
+func _test_menus() -> void:
+	var menu: Node = m.get_node("Menu")
+	check(menu.title.visible and not m.get_node("Hud").shown, "opens on the title")
+	for page in [menu.title, menu.fight, menu.settings, menu.controls, menu.help, menu.pause]:
+		for r in page.rows:
+			check(r.on_accept.is_valid() or r.on_side.is_valid(), "%s does something" % r.label)
+			check(not r.value.is_valid() or str(r.value.call()) != "", "%s shows its value" % r.label)
+	menu.go(menu.settings)
+	menu.go(menu.controls)
+	check(menu.controls.visible and not menu.settings.visible, "one page at a time")
+	menu.back()
+	check(menu.settings.visible, "back returns to the page before")
+	menu.back()
+	menu.go(menu.fight)
+	menu.start_fight(Roster.PLATYPUS, Roster.DROP_BEAR, Bot.Level.EASY, 3)
+	check(not menu.fight.visible and m.bots[0] == null and m.bots[1].level == Bot.Level.EASY, "fight starts with a human in slot 0")
+	check(m.get_node("Hud").shown and menu.habitat.place == 3, "HUD and chosen place are showing")
+	var seed: int = m.rng_seed
+	paused = true
+	menu.go(menu.pause)
+	menu.restart()
+	check(not paused and not menu.pause.visible, "restart unpauses")
+	check(m.rng_seed != seed, "each match gets its own seed")
+	paused = true
+	menu.go(menu.pause)
+	menu.leave_fight(menu.fight)
+	check(not paused and menu.fight.visible, "can change fighters from pause")
+	menu.back()
+	check(menu.title.visible, "and back out to the title")
+
+
+func _test_settings() -> void:
+	var path: String = "user://test_settings.cfg"
+	Settings.shake = 0
+	Settings.weather = false
+	Settings.save(path)
+	Settings.shake = 2
+	Settings.weather = true
+	Settings.load_saved(path)
+	check(Settings.shake == 0 and not Settings.weather, "settings survive save and load")
+	var bad: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	bad.store_string("[settings]\nshake=99\nweather=\"yes\"\n")
+	bad.close()
+	Settings.load_saved(path)
+	check(Settings.shake == 2 and not Settings.weather, "bad settings values are ignored or clamped")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Settings.weather = true
 
 
 func _press(code: int) -> InputEventKey:
@@ -150,16 +212,84 @@ func _test_aim() -> void:
 		check(absf(SGFixed.cos(rad) / 65536.0 - n.x) < 0.01 and absf(-SGFixed.sin(rad) / 65536.0 - n.y) < 0.01, "aim %s" % d)
 
 
-# The bot's idea of the stage must match the stage.
-func _test_platforms() -> void:
-	var names: Array[String] = ["LeftPlatform", "RightPlatform", "TopPlatform"]
-	for i in names.size():
-		var body: Node = m.get_node("TestStage/" + names[i])
-		var box: Resource = body.get_node("Shape").shape
-		var x: int = body.fixed_position_x >> 16
-		var w: int = box.extents_x >> 16
-		var top: int = (body.fixed_position_y - box.extents_y) >> 16
-		check(Bot.PLATFORMS[i] == Vector3i(x - w, x + w, top), "platform " + names[i])
+func _test_stage() -> void:
+	var stage: Node = m.get_node("TestStage")
+	var body: Node = stage.get_node("Floor")
+	var top: int = (body.fixed_position_y - body.get_node("Shape").shape.extents_y) >> 16
+	check(top == View.FLOOR_TOP, "floor height matches the drop marker")
+	var art: Node = stage.get_node("Art")
+	var homes: Dictionary = {}
+	for s in Roster.all():
+		art.show_place(s.home)
+		homes[s.home] = true
+		check(art.texture.get_size() == Vector2(520, 310), "%s has a home backdrop" % s.display_name)
+	check(homes.size() == Roster.all().size(), "every fighter has its own habitat")
+	check(stage.find_children("*", "SGStaticBody2D", true, false).size() == 3, "only the floor and two walls are solid")
+
+
+# Sky drop: untouchable while up, steerable, hits below, punishable after.
+func _test_sky_drop() -> void:
+	match_(Roster.DROP_BEAR, Roster.WOMBAT)
+	run(60)
+	var a: Fighter = m.fighters[0]
+	var b: Fighter = m.fighters[1]
+	var steps: Dictionary = {2: Bits.SPECIAL}
+	for i in range(3, 200):
+		steps[i] = Bits.RIGHT if i < 72 else 0
+	steps[74] = Bits.SPECIAL
+	script_input(0, steps)
+	run(50)
+	check(a.sky_phase == Fighter.SkyPhase.HANG and not a.hittable(), "bear is up and out of reach")
+	run(23)
+	place(b, a.px())
+	run(3)
+	check(a.sky_phase == Fighter.SkyPhase.DROP, "pressing special again lets go")
+	run(24)
+	check(lost(b) >= 14, "lands on the foe")
+	check(a.sky_phase == Fighter.SkyPhase.LAND and a.hittable(), "landing is punishable")
+	run(40)
+	check(a.sky_phase == Fighter.SkyPhase.NONE and a.move_index == -1, "bear recovers")
+
+	# Holding a direction must not carry it off the stage.
+	match_(Roster.DROP_BEAR, Roster.WOMBAT)
+	run(60)
+	place(m.fighters[0], 40)
+	steps = {2: Bits.SPECIAL}
+	for i in range(3, 80):
+		steps[i] = Bits.LEFT
+	script_input(0, steps)
+	run(200)
+	check(m.fighters[0].px() > 0 and m.fighters[0].grounded, "drop stays over the stage")
+
+
+func _test_poison() -> void:
+	match_(Roster.PLATYPUS, Roster.WOMBAT)
+	run(60)
+	var b: Fighter = m.fighters[1]
+	place(m.fighters[0], 200)
+	place(b, 230)
+	script_input(0, {2: Bits.SPECIAL})
+	run(28)
+	var after_hit: int = lost(b)
+	check(b.poison > 0, "spur poisons")
+	run(300)
+	check(b.poison == 0 and lost(b) > after_hit + 9 and lost(b) <= after_hit + 12, "poison ticks then stops (%d to %d)" % [after_hit, lost(b)])
+
+	match_(Roster.PLATYPUS, Roster.WOMBAT)
+	run(60)
+	b = m.fighters[1]
+	place(m.fighters[0], 200)
+	place(b, 230)
+	script_input(0, {6: Bits.SPECIAL})
+	var hold: Dictionary = {}
+	for i in range(1, 60):
+		hold[i] = Bits.BLOCK
+	script_input(1, hold)
+	run(35)
+	check(lost(b) > 0 and b.poison == 0, "blocking stops the poison")
+	b.poison = 100
+	m.reset_round()
+	check(b.poison == 0, "a fresh start clears poison")
 
 
 func _test_settle_and_menu_input() -> void:
@@ -189,7 +319,7 @@ func _test_moves() -> void:
 			var label: String = "%s %s" % [a.stats.display_name, a.stats.moves[i].move_name]
 			check(a.move_index == i, label + " starts")
 			run(a.stats.moves[i].total)
-			check(b.damage_percent > 0, label + " connects")
+			check(lost(b) > 0, label + " connects")
 			run(60)
 			check(a.move_index == -1, label + " ends")
 
@@ -203,7 +333,7 @@ func _test_trade() -> void:
 	script_input(0, {2: Bits.LIGHT})
 	script_input(1, {2: Bits.LIGHT})
 	run(12)
-	check(m.fighters[0].damage_percent > 0 and m.fighters[1].damage_percent > 0, "trade hits both")
+	check(lost(m.fighters[0]) > 0 and lost(m.fighters[1]) > 0, "trade hits both")
 
 
 func _test_block() -> void:
@@ -218,7 +348,7 @@ func _test_block() -> void:
 		hold[i] = Bits.BLOCK
 	script_input(1, hold)
 	run(20)
-	check(b.damage_percent > 0 and b.damage_percent <= 4, "block cuts damage")
+	check(lost(b) > 0 and lost(b) <= 4, "block cuts damage")
 	check(b.fsm.state == Fsm.State.BLOCK, "block survives a light hit")
 	run(100)
 	check(b.block_lockout > 0, "holding block forever breaks it")
@@ -227,15 +357,63 @@ func _test_block() -> void:
 func _test_ko_and_reset() -> void:
 	match_(Roster.WOMBAT, Roster.KANGAROO)
 	run(60)
+	var a: Fighter = m.fighters[0]
 	var b: Fighter = m.fighters[1]
-	b.damage_percent = 80
-	place(b, 600, 100)
-	run(1)
-	check(b.falls == 1 and b.damage_percent == 0, "leaving the zone is one KO")
-	run(120)
-	check(b.falls == 1 and b.grounded, "respawns once and lands")
+	place(a, 200)
+	place(b, 226)
+	b.health = 5
+	script_input(0, {2: Bits.LIGHT})
+	run(10)
+	check(b.health == 0 and b.is_ko() and b.falls == 1, "empty health bar is a KO")
+	check(not b.hittable(), "no hitting a downed fighter")
+	run(Fighter.KO_TICKS + 60)
+	check(b.falls == 1 and b.health == b.stats.max_health and b.grounded, "gets up once, at full health")
+	b.health = 1
+	b.poison = 200
+	run(210)
+	check(b.health == 1, "poison never lands the KO")
 	m.reset_round()
 	check(b.falls == 0, "reset is not a KO")
+
+
+# The hardest launch in the game must not get past the walls.
+func _test_walls() -> void:
+	for side in [0, 180]:
+		match_(Roster.CROCODILE, Roster.PLATYPUS)
+		run(60)
+		var b: Fighter = m.fighters[1]
+		place(b, 440 if side == 0 else 40)
+		b.health = 40
+		b.apply_hit(m.fighters[0].stats.moves[1], 36, side + (20 if side == 0 else -20))
+		var out: bool = false
+		for i in 150:
+			run(1)
+			out = out or b.px() < 0 or b.px() > 480
+		check(not out and b.falls == 0 and b.grounded, "stays in the arena (%d)" % side)
+
+
+# Mashing in the corner must let the victim act between hits.
+func _test_no_infinite() -> void:
+	for c in Roster.all().size():
+		match_(c, Roster.WOMBAT)
+		run(60)
+		var a: Fighter = m.fighters[0]
+		var b: Fighter = m.fighters[1]
+		place(b, 468)
+		place(a, 440)
+		var mash: Dictionary = {}
+		for i in range(1, 1200, 2):
+			mash[i] = Bits.LIGHT | Bits.RIGHT
+		script_input(0, mash)
+		var stuck: int = 0
+		var worst: int = 0
+		for i in 1000:
+			run(1)
+			if b.is_ko():
+				break
+			stuck = stuck + 1 if b.fsm.state == Fsm.State.HITSTUN else 0
+			worst = maxi(worst, stuck)
+		check(worst < 120, "%s corner mash releases (%d ticks)" % [a.stats.display_name, worst])
 
 
 func _test_multihit() -> void:
@@ -250,7 +428,7 @@ func _test_multihit() -> void:
 
 # Two runs from the same seed must agree on every single tick.
 func _test_determinism() -> void:
-	for pair in [[0, 1], [1, 2], [2, 0]]:
+	for pair in [[0, 1], [1, 2], [2, 0], [3, 4]]:
 		var first: PackedInt64Array = PackedInt64Array()
 		match_(pair[0], pair[1], Bot.Level.HARD, Bot.Level.MEDIUM)
 		for i in 3600:
@@ -288,14 +466,14 @@ func _bench() -> void:
 
 
 # Two minutes per pairing, both slot orders, every matchup. Takes one job
-# index (-- --ladder 0..6) so the jobs can run side by side.
+# index (-- --ladder 0..13) so the jobs can run side by side.
 func _ladder(job: int) -> void:
 	var levels: Array = [[1, 2], [2, 3], [1, 3], [2, 0]]
 	if job < levels.size():
 		var pair: Array = levels[job]
 		var score: Array[int] = [0, 0]
-		for a in 3:
-			for b in 3:
+		for a in Roster.all().size():
+			for b in Roster.all().size():
 				for swap in 2:
 					match_(a, b, pair[swap], pair[1 - swap])
 					run(7200)
@@ -303,7 +481,13 @@ func _ladder(job: int) -> void:
 					score[1] += m.fighters[swap].falls
 		print("LADDER %s %d - %d %s" % [Bot.LEVEL_NAMES[pair[0]], score[0], score[1], Bot.LEVEL_NAMES[pair[1]]])
 		return
-	var who: Array = [[0, 1], [0, 2], [1, 2]][job - levels.size()]
+	var pairs: Array = []
+	for a in Roster.all().size():
+		for b in range(a + 1, Roster.all().size()):
+			pairs.append([a, b])
+	if job - levels.size() >= pairs.size():
+		return
+	var who: Array = pairs[job - levels.size()]
 	var kos: Array[int] = [0, 0]
 	for swap in 2:
 		match_(who[swap], who[1 - swap], 3, 3)

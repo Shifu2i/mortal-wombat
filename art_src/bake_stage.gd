@@ -1,12 +1,12 @@
 extends SceneTree
 
-# Flattens stage_source.tscn into assets/stage/test_stage.png so the game
+# Flattens stage_source.tscn into assets/stage/high_country.png so the game
 # draws one sprite instead of ~320 polygons. Run after editing the source:
 #
 #   xvfb-run -a godot --rendering-driver opengl3 -s res://art_src/bake_stage.gd
 
 const AREA: Rect2i = Rect2i(-20, -20, 520, 310)  # view + camera shake margin
-const OUT: String = "res://assets/stage/test_stage.png"
+const OUT: String = "res://assets/stage/high_country.png"
 
 var _view: SubViewport = null
 var _frames: int = 0

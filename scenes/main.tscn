@@ -1,12 +1,11 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/core/fight_manager.gd" id="1_fm"]
 [ext_resource type="PackedScene" path="res://scenes/stage/test_stage.tscn" id="2_stage"]
 [ext_resource type="Script" path="res://src/fx/fx_layer.gd" id="3_fx"]
 [ext_resource type="Script" path="res://src/ui/hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://src/ui/debug_overlay.gd" id="5_dbg"]
-[ext_resource type="Script" path="res://src/ui/fighter_select.gd" id="6_sel"]
-[ext_resource type="Script" path="res://src/ui/controls_menu.gd" id="7_ctl"]
+[ext_resource type="Script" path="res://src/ui/game_menu.gd" id="6_menu"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_fm")
@@ -24,80 +23,108 @@ layer = 2
 script = ExtResource("4_hud")
 
 [node name="Left" type="Control" parent="Hud"]
-offset_left = 14.0
-offset_top = 230.0
+offset_left = 10.0
+offset_top = 8.0
 
-[node name="Right" type="Control" parent="Hud"]
-offset_left = 306.0
-offset_top = 230.0
+[node name="Back" type="ColorRect" parent="Hud/Left"]
+offset_top = 0.0
+offset_right = 220.0
+offset_bottom = 12.0
+color = Color(0.08, 0.05, 0.1, 0.92)
+
+[node name="Trail" type="ColorRect" parent="Hud/Left"]
+offset_top = 1.0
+offset_right = 220.0
+offset_bottom = 11.0
+color = Color(1, 0.93, 0.75, 1)
+
+[node name="Fill" type="ColorRect" parent="Hud/Left"]
+offset_top = 1.0
+offset_right = 220.0
+offset_bottom = 11.0
+color = Color(0.38, 0.86, 0.42, 1)
 
 [node name="Name" type="Label" parent="Hud/Left"]
 offset_left = 0.0
-offset_top = -3.0
-offset_right = 160.0
-offset_bottom = 10.0
+offset_top = 12.0
+offset_right = 150.0
+offset_bottom = 26.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = ""
+theme_override_font_sizes/font_size = 8
 horizontal_alignment = 0
-
-[node name="Percent" type="Label" parent="Hud/Left"]
-offset_left = 0.0
-offset_top = 8.0
-offset_right = 160.0
-offset_bottom = 34.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 20
-text = ""
-horizontal_alignment = 0
-pivot_offset = Vector2(0, 14)
 
 [node name="Score" type="Label" parent="Hud/Left"]
-offset_left = 58.0
-offset_top = 15.0
-offset_right = 160.0
-offset_bottom = 30.0
+offset_left = 150.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 26.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = ""
-horizontal_alignment = 0
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 2
+
+[node name="Health" type="Label" parent="Hud/Left"]
+offset_left = 0.0
+offset_top = -2.0
+offset_right = 216.0
+offset_bottom = 12.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 2
+
+[node name="Right" type="Control" parent="Hud"]
+offset_left = 250.0
+offset_top = 8.0
+
+[node name="Back" type="ColorRect" parent="Hud/Right"]
+offset_top = 0.0
+offset_right = 220.0
+offset_bottom = 12.0
+color = Color(0.08, 0.05, 0.1, 0.92)
+
+[node name="Trail" type="ColorRect" parent="Hud/Right"]
+offset_top = 1.0
+offset_right = 220.0
+offset_bottom = 11.0
+color = Color(1, 0.93, 0.75, 1)
+
+[node name="Fill" type="ColorRect" parent="Hud/Right"]
+offset_top = 1.0
+offset_right = 220.0
+offset_bottom = 11.0
+color = Color(0.38, 0.86, 0.42, 1)
 
 [node name="Name" type="Label" parent="Hud/Right"]
-offset_left = 0.0
-offset_top = -3.0
-offset_right = 160.0
-offset_bottom = 10.0
+offset_left = 70.0
+offset_top = 12.0
+offset_right = 220.0
+offset_bottom = 26.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = ""
+theme_override_font_sizes/font_size = 8
 horizontal_alignment = 2
-
-[node name="Percent" type="Label" parent="Hud/Right"]
-offset_left = 0.0
-offset_top = 8.0
-offset_right = 160.0
-offset_bottom = 34.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 20
-text = ""
-horizontal_alignment = 2
-pivot_offset = Vector2(160, 14)
 
 [node name="Score" type="Label" parent="Hud/Right"]
 offset_left = 0.0
-offset_top = 15.0
-offset_right = 102.0
-offset_bottom = 30.0
+offset_top = 12.0
+offset_right = 70.0
+offset_bottom = 26.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = ""
-horizontal_alignment = 2
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 0
+
+[node name="Health" type="Label" parent="Hud/Right"]
+offset_left = 4.0
+offset_top = -2.0
+offset_right = 220.0
+offset_bottom = 12.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 8
+horizontal_alignment = 0
 
 [node name="Banner" type="Label" parent="Hud"]
 offset_left = 140.0
@@ -120,163 +147,15 @@ script = ExtResource("5_dbg")
 
 [node name="Label" type="Label" parent="DebugOverlay"]
 offset_left = 4.0
-offset_top = 2.0
+offset_top = 38.0
 offset_right = 400.0
-offset_bottom = 60.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = ""
-horizontal_alignment = 0
-
-[node name="Select" type="CanvasLayer" parent="."]
-layer = 3
-script = ExtResource("6_sel")
-
-[node name="Panel" type="ColorRect" parent="Select"]
-offset_left = 80.0
-offset_top = 8.0
-offset_right = 400.0
-offset_bottom = 128.0
-color = Color(0.09, 0.07, 0.15, 0.88)
-
-[node name="Title" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 2.0
-offset_right = 320.0
-offset_bottom = 24.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 18
-text = "MORTAL WOMBAT"
-horizontal_alignment = 1
-
-[node name="You" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 25.0
-offset_right = 320.0
-offset_bottom = 41.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-text = ""
-horizontal_alignment = 1
-
-[node name="Rival" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 40.0
-offset_right = 320.0
-offset_bottom = 56.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-text = ""
-horizontal_alignment = 1
-
-[node name="Level" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 55.0
-offset_right = 320.0
-offset_bottom = 71.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-text = ""
-horizontal_alignment = 1
-
-[node name="Controls" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 71.0
-offset_right = 320.0
-offset_bottom = 84.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-text = ""
-horizontal_alignment = 1
-
-[node name="Blurb" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 83.0
-offset_right = 320.0
 offset_bottom = 96.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 text = ""
-horizontal_alignment = 1
-
-[node name="Moves" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 94.0
-offset_right = 320.0
-offset_bottom = 107.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = ""
-horizontal_alignment = 1
-
-[node name="Hint" type="Label" parent="Select/Panel"]
-offset_left = 0.0
-offset_top = 105.0
-offset_right = 320.0
-offset_bottom = 118.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = "Move keys: choose    Enter or J: fight    Esc: back here"
-horizontal_alignment = 1
-
-[node name="ControlsMenu" type="ColorRect" parent="Select"]
-visible = false
-offset_left = 40.0
-offset_top = 6.0
-offset_right = 440.0
-offset_bottom = 262.0
-color = Color(0.09, 0.07, 0.15, 0.94)
-script = ExtResource("7_ctl")
-
-[node name="Title" type="Label" parent="Select/ControlsMenu"]
-offset_left = 0.0
-offset_top = 2.0
-offset_right = 400.0
-offset_bottom = 17.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 15
-text = "CONTROLS"
-horizontal_alignment = 1
-
-[node name="KeyHead" type="Label" parent="Select/ControlsMenu"]
-offset_left = 130.0
-offset_top = 24.0
-offset_right = 240.0
-offset_bottom = 39.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = "Keyboard"
 horizontal_alignment = 0
 
-[node name="PadHead" type="Label" parent="Select/ControlsMenu"]
-offset_left = 240.0
-offset_top = 24.0
-offset_right = 390.0
-offset_bottom = 39.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = "Gamepad"
-horizontal_alignment = 0
-
-[node name="Hint" type="Label" parent="Select/ControlsMenu"]
-offset_left = 0.0
-offset_top = 238.0
-offset_right = 400.0
-offset_bottom = 253.0
-theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 9
-text = ""
-horizontal_alignment = 1
+[node name="Menu" type="CanvasLayer" parent="."]
+layer = 3
+script = ExtResource("6_menu")

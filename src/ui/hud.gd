@@ -1,7 +1,7 @@
 class_name MatchHud
 extends CanvasLayer
 
-# Match readout. Text is only rebuilt when a value changes.
+# Health bars, names, KO counts and the banner.
 
 const Manager := preload("res://src/core/fight_manager.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
@@ -9,30 +9,28 @@ const Bot := preload("res://src/ai/bot_brain.gd")
 @export var manager_path: NodePath = ^".."
 
 @onready var _manager: Manager = get_node(manager_path)
-@onready var _names: Array[Label] = [$Left/Name, $Right/Name]
-@onready var _percents: Array[Label] = [$Left/Percent, $Right/Percent]
-@onready var _scores: Array[Label] = [$Left/Score, $Right/Score]
+@onready var _sides: Array[Control] = [$Left, $Right]
 @onready var _banner: Label = $Banner
 
+const FULL: Color = Color(0.38, 0.86, 0.42)
+const LOW: Color = Color(0.95, 0.25, 0.18)
+const POISONED: Color = Color(0.70, 0.95, 0.20)
+
+# Set by the menu. Previews and demos have no HUD.
+var shown: bool = false
+
+# What each bar currently shows, 0..1. The trail lags behind so the size of
+# a hit stays readable for a moment.
+var _trail: Array[float] = [1.0, 1.0]
 var _shown: Array[int] = [-1, -1]
-var _pop: Array[float] = [0.0, 0.0]
 
 
 func _process(delta: float) -> void:
 	if _manager.fighters.is_empty():
 		return
-	# Slot 0 only has a bot while the select screen is previewing.
-	visible = _manager.bots[0] == null
+	visible = shown
 	for i in 2:
-		var f: Node = _manager.fighters[i]
-		var foe: Node = _manager.fighters[1 - i]
-		var key: int = hash([f.get_instance_id(), f.damage_percent, foe.falls])
-		if key != _shown[i]:
-			_shown[i] = key
-			_refresh(i, f, foe)
-			_pop[i] = 1.0
-		_pop[i] = maxf(0.0, _pop[i] - delta * 6.0)
-		_percents[i].scale = Vector2.ONE * (1.0 + 0.35 * _pop[i])
+		_update_side(i, delta)
 
 	var age: int = _manager.clock.frame - _manager.last_event_frame
 	_banner.visible = age < 50 and _manager.last_event != ""
@@ -42,12 +40,34 @@ func _process(delta: float) -> void:
 		_banner.scale = Vector2.ONE * (1.0 + maxf(0.0, 8 - age) * 0.08)
 
 
-func _refresh(i: int, f: Node, foe: Node) -> void:
+func _update_side(i: int, delta: float) -> void:
+	var f: Node = _manager.fighters[i]
+	var foe: Node = _manager.fighters[1 - i]
+	var side: Control = _sides[i]
+	var ratio: float = float(f.health) / f.stats.max_health
+	_trail[i] = maxf(ratio, _trail[i] - delta * 0.45)
+
+	_fill(side.get_node("Fill"), side.get_node("Back"), i, ratio)
+	_fill(side.get_node("Trail"), side.get_node("Back"), i, _trail[i])
+	var colour: Color = LOW.lerp(FULL, smoothstep(0.2, 0.65, ratio))
+	if f.poison > 0:
+		colour = POISONED
+	side.get_node("Fill").color = colour
+
+	var key: int = hash([f.get_instance_id(), f.health, foe.falls])
+	if key == _shown[i]:
+		return
+	_shown[i] = key
 	var who: String = "You"
 	if _manager.bots[i] != null:
 		who = Bot.LEVEL_NAMES[_manager.bots[i].level]
-	_names[i].text = "%s · %s" % [f.stats.display_name, who]
-	_percents[i].text = "%d%%" % f.damage_percent
-	# White, through orange, to red by 120%.
-	_percents[i].modulate = Color(1, 0.97, 0.9).lerp(Color(1, 0.22, 0.16), clampf(f.damage_percent / 120.0, 0.0, 1.0))
-	_scores[i].text = "KOs %d" % foe.falls
+	side.get_node("Name").text = "%s · %s" % [f.stats.display_name, who]
+	side.get_node("Score").text = "KOs %d" % foe.falls
+	side.get_node("Health").text = str(f.health)
+
+
+# Both bars empty toward the screen edge, so what is left meets in the middle.
+func _fill(bar: ColorRect, back: ColorRect, i: int, ratio: float) -> void:
+	var full: float = back.size.x - 2.0
+	bar.size.x = full * ratio
+	bar.position.x = back.position.x + 1.0 + (full * (1.0 - ratio) if i == 0 else 0.0)

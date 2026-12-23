@@ -6,6 +6,7 @@ extends RefCounted
 const Stats := preload("res://src/characters/fighter_stats.gd")
 const WombatRig := preload("res://src/visual/wombat_rig.gd")
 const KangarooRig := preload("res://src/visual/kangaroo_rig.gd")
+const Habitat := preload("res://src/visual/habitat.gd")
 const DropBearRig := preload("res://src/visual/drop_bear_rig.gd")
 const PlatypusRig := preload("res://src/visual/platypus_rig.gd")
 const CrocodileRig := preload("res://src/visual/crocodile_rig.gd")
@@ -25,6 +26,7 @@ static func all() -> Array[Resource]:
 static func _wombat() -> Resource:
 	return Stats.make({
 		"display_name": "Wombat", "max_health": 200, "rig": WombatRig,
+		"home": Habitat.Place.HIGH_COUNTRY,
 		"blurb": "All-rounder. Rolls through trouble.",
 		"moves": [
 			{"move_name": "Bite", "anim": &"bite"},
@@ -47,6 +49,7 @@ static func _wombat() -> Resource:
 static func _kangaroo() -> Resource:
 	return Stats.make({
 		"display_name": "Kangaroo", "max_health": 172, "rig": KangarooRig,
+		"home": Habitat.Place.OUTBACK,
 		"blurb": "Fast and floaty. Light, with less health.",
 		"half_w": 10, "half_h": 22, "weight_pct": 86,
 		"walk": 265, "jump": 460, "double_jump": 400, "gravity": 21, "max_fall": 480,
@@ -76,6 +79,7 @@ static func _kangaroo() -> Resource:
 static func _crocodile() -> Resource:
 	return Stats.make({
 		"display_name": "Saltie", "max_health": 260, "rig": CrocodileRig,
+		"home": Habitat.Place.BILLABONG,
 		"blurb": "Slow heavyweight. Hard to launch.",
 		"half_w": 16, "half_h": 16, "weight_pct": 138,
 		"walk": 168, "jump": 420, "double_jump": 370, "gravity": 24, "max_fall": 580,
@@ -106,6 +110,7 @@ static func _crocodile() -> Resource:
 static func _drop_bear() -> Resource:
 	return Stats.make({
 		"display_name": "Drop Bear", "max_health": 178, "rig": DropBearRig,
+		"home": Habitat.Place.GUM_FOREST,
 		"blurb": "Ambusher. Climbs out of sight, lands on you.",
 		"half_w": 12, "half_h": 19, "weight_pct": 106,
 		"walk": 180, "jump": 430, "double_jump": 370, "gravity": 21, "max_fall": 540,
@@ -135,6 +140,7 @@ static func _drop_bear() -> Resource:
 static func _platypus() -> Resource:
 	return Stats.make({
 		"display_name": "Platypus", "max_health": 165, "rig": PlatypusRig,
+		"home": Habitat.Place.FERN_CREEK,
 		"blurb": "Hit and run. Poison keeps hurting you.",
 		"half_w": 14, "half_h": 15, "weight_pct": 90,
 		"walk": 235, "jump": 430, "double_jump": 380, "gravity": 21, "max_fall": 490,

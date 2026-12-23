@@ -8,15 +8,19 @@ const Manager := preload("res://src/core/fight_manager.gd")
 const Roster := preload("res://src/characters/roster.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
 const Bindings := preload("res://src/ui/key_bindings.gd")
+const Habitat := preload("res://src/visual/habitat.gd")
 const Nav := preload("res://src/ui/menu_nav.gd")
 const Controls := preload("res://src/ui/controls_menu.gd")
 
-const CONTROLS_ROW: int = 3
+const PLACE_ROW: int = 3
+const CONTROLS_ROW: int = 4
 
 @export var manager_path: NodePath = ^".."
+@export var habitat_path: NodePath = ^"../TestStage/Art"
 
 @onready var _manager: Manager = get_node(manager_path)
-@onready var _rows: Array[Label] = [$Panel/You, $Panel/Rival, $Panel/Level, $Panel/Controls]
+@onready var _habitat: Habitat = get_node(habitat_path)
+@onready var _rows: Array[Label] = [$Panel/You, $Panel/Rival, $Panel/Level, $Panel/Place, $Panel/Controls]
 @onready var _blurb: Label = $Panel/Blurb
 @onready var _moves: Label = $Panel/Moves
 @onready var _hint: Label = $Panel/Hint
@@ -27,6 +31,9 @@ var _row: int = 0
 var _you: int = Roster.WOMBAT
 var _rival: int = Roster.KANGAROO
 var _level: int = Bot.Level.EASY
+# Fights happen on the rival's home ground until the player picks a place.
+var _place: int = 0
+var _place_picked: bool = false
 
 
 func _ready() -> void:
@@ -70,6 +77,9 @@ func _process(_delta: float) -> void:
 			0: _you = posmod(_you + side, count)
 			1: _rival = posmod(_rival + side, count)
 			2: _level = posmod(_level + side, Bot.LEVEL_NAMES.size())
+			PLACE_ROW:
+				_place = posmod(_place + side, Habitat.NAMES.size())
+				_place_picked = true
 		if _row >= 2:
 			_refresh()
 		else:
@@ -83,8 +93,11 @@ func _preview() -> void:
 
 func _refresh() -> void:
 	var all: Array[Resource] = Roster.all()
-	var values: Array[String] = [all[_you].display_name, all[_rival].display_name, Bot.LEVEL_NAMES[_level]]
-	var titles: Array[String] = ["You", "Rival", "Skill"]
+	if not _place_picked:
+		_place = all[_rival].home
+	_habitat.show_place(_place)
+	var values: Array[String] = [all[_you].display_name, all[_rival].display_name, Bot.LEVEL_NAMES[_level], Habitat.NAMES[_place]]
+	var titles: Array[String] = ["You", "Rival", "Skill", "Place"]
 	for i in _rows.size():
 		if i == CONTROLS_ROW:
 			_rows[i].text = "Change controls"

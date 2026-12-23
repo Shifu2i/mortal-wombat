@@ -164,6 +164,13 @@ func _test_stage() -> void:
 	var body: Node = stage.get_node("Floor")
 	var top: int = (body.fixed_position_y - body.get_node("Shape").shape.extents_y) >> 16
 	check(top == View.FLOOR_TOP, "floor height matches the drop marker")
+	var art: Node = stage.get_node("Art")
+	var homes: Dictionary = {}
+	for s in Roster.all():
+		art.show_place(s.home)
+		homes[s.home] = true
+		check(art.texture.get_size() == Vector2(520, 310), "%s has a home backdrop" % s.display_name)
+	check(homes.size() == Roster.all().size(), "every fighter has its own habitat")
 	check(stage.find_children("*", "SGStaticBody2D", true, false).size() == 3, "only the floor and two walls are solid")
 
 

@@ -165,7 +165,7 @@ script = ExtResource("6_sel")
 offset_left = 80.0
 offset_top = 8.0
 offset_right = 400.0
-offset_bottom = 128.0
+offset_bottom = 144.0
 color = Color(0.09, 0.07, 0.15, 0.88)
 
 [node name="Title" type="Label" parent="Select/Panel"]
@@ -212,11 +212,22 @@ theme_override_font_sizes/font_size = 11
 text = ""
 horizontal_alignment = 1
 
+[node name="Place" type="Label" parent="Select/Panel"]
+offset_left = 0.0
+offset_top = 70.0
+offset_right = 320.0
+offset_bottom = 83.0
+theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+text = ""
+horizontal_alignment = 1
+
 [node name="Controls" type="Label" parent="Select/Panel"]
 offset_left = 0.0
-offset_top = 71.0
+offset_top = 85.0
 offset_right = 320.0
-offset_bottom = 84.0
+offset_bottom = 98.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 11
@@ -225,9 +236,9 @@ horizontal_alignment = 1
 
 [node name="Blurb" type="Label" parent="Select/Panel"]
 offset_left = 0.0
-offset_top = 83.0
+offset_top = 99.0
 offset_right = 320.0
-offset_bottom = 96.0
+offset_bottom = 112.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 9
@@ -236,9 +247,9 @@ horizontal_alignment = 1
 
 [node name="Moves" type="Label" parent="Select/Panel"]
 offset_left = 0.0
-offset_top = 94.0
+offset_top = 110.0
 offset_right = 320.0
-offset_bottom = 107.0
+offset_bottom = 123.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 9
@@ -247,9 +258,9 @@ horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="Select/Panel"]
 offset_left = 0.0
-offset_top = 105.0
+offset_top = 121.0
 offset_right = 320.0
-offset_bottom = 118.0
+offset_bottom = 134.0
 theme_override_colors/font_outline_color = Color(0.08, 0.05, 0.09, 1)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 9

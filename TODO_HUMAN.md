@@ -47,6 +47,6 @@ Fighters are animated polygon rigs, one script each in `src/visual/`.
 - [ ] For sprite sheets, write a rig that extends `fighter_rig.gd` and
       drives an `AnimatedSprite2D`, then point the fighter's `rig` entry
       in `roster.gd` at it. Nothing else changes.
-- [ ] Painted stage: replace `assets/stage/test_stage.png` (520x310, top
-      left at -20,-20) and leave the collision bodies alone.
+- [ ] Painted stages: replace any PNG in `assets/stage/` (520x310, top left
+      at -20,-20, fighters stand at y = 232 in the image).
 - [ ] Pixel font. The default one blurs a little when scaled up.

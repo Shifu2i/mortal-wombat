@@ -49,6 +49,19 @@ land, and landing leaves the bear open for about half a second.
 than stacking, does nothing if the spur is blocked, and stops at 1 health,
 so someone still has to land the last hit.
 
+## Habitats
+
+| Place        | Home of   |
+|--------------|-----------|
+| High Country | Wombat    |
+| Outback      | Kangaroo  |
+| Billabong    | Saltie    |
+| Gum Forest   | Drop Bear |
+| Fern Creek   | Platypus  |
+
+Fights default to the rival's home; "Place" on the start screen overrides
+it. Scenery only, the arena is identical everywhere.
+
 ## Combos
 
 Each extra hit on an already stunned fighter stuns for 30% less, down to

@@ -91,7 +91,10 @@ locked decisions and `docs/design.md` for mechanics.
   `hittable()` is the single place that says who can be hit.
 - Hits for a tick are all decided before any is applied, otherwise slot
   0 wins every trade.
-- **Stage art is baked.** Edit `art_src/stage_source.tscn`, then run
+- **Habitats** are backdrops only (`src/visual/habitat.gd`); every place
+  shares the same floor and walls, so stage choice never affects a fight.
+  Four are painted by `art_src/make_habitats.py` (needs Pillow). The High
+  Country one is baked: edit `art_src/stage_source.tscn`, then run
   `art_src/bake_stage.gd`. Collision (floor and two side walls) lives in
   `test_stage.tscn`.
 - **Controls are rebound by editing `InputMap` only** (`KeyBindings`),

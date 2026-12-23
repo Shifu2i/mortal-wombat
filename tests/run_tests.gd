@@ -11,6 +11,7 @@ const Fighter := preload("res://src/characters/character_base.gd")
 const Roster := preload("res://src/characters/roster.gd")
 const View := preload("res://src/visual/fighter_view.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
+const Settings := preload("res://src/ui/settings.gd")
 const Bindings := preload("res://src/ui/key_bindings.gd")
 const Stats := preload("res://src/characters/fighter_stats.gd")
 
@@ -36,7 +37,7 @@ func _process(_delta: float) -> bool:
 		return false
 	m = current_scene
 	m.set_physics_process(false)
-	m.get_node("Select").visible = false
+	m.get_node("Menu").process_mode = Node.PROCESS_MODE_DISABLED
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if "--bench" in args:
 		_bench()
@@ -55,6 +56,8 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	_test_menus()
+	_test_settings()
 	_test_bindings()
 	_test_knockback()
 	_test_aim()
@@ -99,6 +102,56 @@ func place(f: Fighter, x: int, y: int = -1) -> void:
 	if y >= 0:
 		f.fixed_position_y = y << 16
 	f.sync_to_physics_engine()
+
+
+# Walks every route through the menus.
+func _test_menus() -> void:
+	var menu: Node = m.get_node("Menu")
+	check(menu.title.visible and not m.get_node("Hud").shown, "opens on the title")
+	for page in [menu.title, menu.fight, menu.settings, menu.controls, menu.help, menu.pause]:
+		for r in page.rows:
+			check(r.on_accept.is_valid() or r.on_side.is_valid(), "%s does something" % r.label)
+			check(not r.value.is_valid() or str(r.value.call()) != "", "%s shows its value" % r.label)
+	menu.go(menu.settings)
+	menu.go(menu.controls)
+	check(menu.controls.visible and not menu.settings.visible, "one page at a time")
+	menu.back()
+	check(menu.settings.visible, "back returns to the page before")
+	menu.back()
+	menu.go(menu.fight)
+	menu.start_fight(Roster.PLATYPUS, Roster.DROP_BEAR, Bot.Level.EASY, 3)
+	check(not menu.fight.visible and m.bots[0] == null and m.bots[1].level == Bot.Level.EASY, "fight starts with a human in slot 0")
+	check(m.get_node("Hud").shown and menu.habitat.place == 3, "HUD and chosen place are showing")
+	var seed: int = m.rng_seed
+	paused = true
+	menu.go(menu.pause)
+	menu.restart()
+	check(not paused and not menu.pause.visible, "restart unpauses")
+	check(m.rng_seed != seed, "each match gets its own seed")
+	paused = true
+	menu.go(menu.pause)
+	menu.leave_fight(menu.fight)
+	check(not paused and menu.fight.visible, "can change fighters from pause")
+	menu.back()
+	check(menu.title.visible, "and back out to the title")
+
+
+func _test_settings() -> void:
+	var path: String = "user://test_settings.cfg"
+	Settings.shake = 0
+	Settings.weather = false
+	Settings.save(path)
+	Settings.shake = 2
+	Settings.weather = true
+	Settings.load_saved(path)
+	check(Settings.shake == 0 and not Settings.weather, "settings survive save and load")
+	var bad: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	bad.store_string("[settings]\nshake=99\nweather=\"yes\"\n")
+	bad.close()
+	Settings.load_saved(path)
+	check(Settings.shake == 2 and not Settings.weather, "bad settings values are ignored or clamped")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Settings.weather = true
 
 
 func _press(code: int) -> InputEventKey:

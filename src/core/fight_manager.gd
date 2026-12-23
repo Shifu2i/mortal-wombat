@@ -27,15 +27,16 @@ var inputs: Buffer = Buffer.new()
 var rng: Rng = Rng.new()
 var fighters: Array[Fighter] = []
 var bots: Array[Bot] = [null, null]
-var paused: bool = false
 
 # Presentation only: HUD/overlay read these, the sim never does.
 var last_event: String = ""
 var last_event_frame: int = -1000
 
 
-# Replaces the current match. Controllers are HUMAN or a Bot.Level.
-func start_match(picks: Array[int], controllers: Array[int]) -> void:
+# Replaces the current match. Controllers are HUMAN or a Bot.Level. The same
+# seed and inputs always give the same match.
+func start_match(picks: Array[int], controllers: Array[int], seed: int = 0xC0FFEE) -> void:
+	rng_seed = seed
 	# A container that is already ready, so menus can start a match from
 	# their own _ready() while Main is still being set up.
 	var arena: Node = $Fighters
@@ -68,9 +69,9 @@ func reset_round() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if paused or fighters.is_empty():
+	if fighters.is_empty():
 		return
-	if Input.is_action_just_pressed(&"reset"):
+	if bots[0] == null and Input.is_action_just_pressed(&"reset"):
 		reset_round()
 		return
 	step()

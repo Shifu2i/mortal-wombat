@@ -16,6 +16,9 @@ const FULL: Color = Color(0.38, 0.86, 0.42)
 const LOW: Color = Color(0.95, 0.25, 0.18)
 const POISONED: Color = Color(0.70, 0.95, 0.20)
 
+# Set by the menu. Previews and demos have no HUD.
+var shown: bool = false
+
 # What each bar currently shows, 0..1. The trail lags behind so the size of
 # a hit stays readable for a moment.
 var _trail: Array[float] = [1.0, 1.0]
@@ -25,8 +28,7 @@ var _shown: Array[int] = [-1, -1]
 func _process(delta: float) -> void:
 	if _manager.fighters.is_empty():
 		return
-	# Hidden while the select screen previews two idle fighters.
-	visible = _manager.bots[0] == null or _manager.bots[0].level != Bot.Level.DUMMY
+	visible = shown
 	for i in 2:
 		_update_side(i, delta)
 

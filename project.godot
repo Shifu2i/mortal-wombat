@@ -105,6 +105,10 @@ debug={
 ]
 }
 
+[gui]
+
+theme/custom_font="res://assets/fonts/silkscreen.ttf"
+
 [physics]
 
 common/physics_ticks_per_second=60

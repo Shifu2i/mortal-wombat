@@ -11,6 +11,7 @@ extends Node2D
 const Fsm := preload("res://src/combat/state_machine.gd")
 const Part := preload("res://src/visual/rig_part.gd")
 const Fighter := preload("res://src/characters/character_base.gd")
+const Settings := preload("res://src/ui/settings.gd")
 const Fx := preload("res://src/fx/fx_layer.gd")
 
 var fighter: Fighter = null
@@ -183,7 +184,7 @@ func _react(delta: float) -> void:
 			fx.dust(feet, 0.0, 6 if fighter.grounded else 3)
 	if fighter.hits_taken != _seen_hits:
 		_seen_hits = fighter.hits_taken
-		_flash = 0.07
+		_flash = 0.07 if Settings.flashes else 0.0
 		_squash_v = -6.0
 		var heft: float = clampf(fighter.last_hit_damage / 10.0, 0.5, 2.0)
 		if fx != null:

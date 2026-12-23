@@ -6,6 +6,8 @@ extends Camera2D
 # camera, so the float wobble can't leak into the sim. Found via the
 # "stage_camera" group so characters don't need a NodePath to it.
 
+const Settings := preload("res://src/ui/settings.gd")
+
 const DECAY_PER_SEC: float = 14.0
 
 var _shake: float = 0.0
@@ -13,7 +15,7 @@ var _t: float = 0.0
 
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	_shake = maxf(_shake, amount * Settings.SHAKE_SCALE[Settings.shake])
 
 
 func _process(delta: float) -> void:

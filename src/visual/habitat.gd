@@ -4,6 +4,8 @@ extends Sprite2D
 # The backdrop: one painted picture plus something drifting through the
 # air. Scenery only; collision is the same in every place.
 
+const Settings := preload("res://src/ui/settings.gd")
+
 enum Place { HIGH_COUNTRY, OUTBACK, BILLABONG, GUM_FOREST, FERN_CREEK }
 const NAMES: PackedStringArray = [
 	"High Country", "Outback", "Billabong", "Gum Forest", "Fern Creek"]
@@ -44,6 +46,8 @@ static func _wrap(p: Vector2) -> Vector2:
 
 
 func _draw() -> void:
+	if not Settings.weather:
+		return
 	match place:
 		Place.HIGH_COUNTRY:
 			for i in 16:

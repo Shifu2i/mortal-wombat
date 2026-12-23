@@ -10,6 +10,7 @@ const Kb := preload("res://src/combat/knockback.gd")
 const Fighter := preload("res://src/characters/character_base.gd")
 const Roster := preload("res://src/characters/roster.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
+const Bindings := preload("res://src/ui/key_bindings.gd")
 const Stats := preload("res://src/characters/fighter_stats.gd")
 
 var m: Manager = null
@@ -53,6 +54,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	_test_bindings()
 	_test_knockback()
 	_test_aim()
 	_test_platforms()
@@ -88,6 +90,47 @@ func place(f: Fighter, x: int, y: int = -1) -> void:
 	if y >= 0:
 		f.fixed_position_y = y << 16
 	f.sync_to_physics_engine()
+
+
+func _press(code: int) -> InputEventKey:
+	var e: InputEventKey = InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = true
+	return e
+
+
+func _test_bindings() -> void:
+	var path: String = "user://test_controls.cfg"
+	Bindings.reset()
+	check(Bindings.describe(&"attack", false) == "J", "default light key")
+
+	Bindings.rebind(&"attack", Bindings.bindable(_press(KEY_F)))
+	check(Bindings.describe(&"attack", false) == "F", "rebinds to a free key")
+	check(Bindings.describe(&"attack", true) == "X", "pad binding untouched by a key")
+	check(InputMap.event_is_action(_press(KEY_F), &"attack"), "new key fires the action")
+	check(not InputMap.event_is_action(_press(KEY_J), &"attack"), "old key no longer does")
+
+	Bindings.rebind(&"kick", Bindings.bindable(_press(KEY_F)))
+	check(Bindings.describe(&"kick", false) == "F" and Bindings.describe(&"attack", false) == "I", "taking a used key swaps")
+
+	Bindings.rebind(&"jump", Bindings.bindable(_press(KEY_LEFT)))
+	check(Bindings.describe(&"move_left", false) == "A", "taking a spare key leaves the main one")
+
+	check(Bindings.bindable(_press(KEY_ESCAPE)) == null, "Esc cannot be bound")
+
+	Bindings.save(path)
+	Bindings.reset()
+	Bindings.load_saved(path)
+	check(Bindings.describe(&"kick", false) == "F" and Bindings.describe(&"jump", false) == "Left", "survives save and load")
+	check(Bindings.describe(&"move_right", true) == "Stick right / D-pad right", "pad survives save and load")
+
+	var bad: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	bad.store_string("[controls]\nattack=[[\"key\"], 3, [\"key\", \"x\"]]\nkick=7\n")
+	bad.close()
+	Bindings.load_saved(path)
+	check(Bindings.describe(&"attack", false) == "J" and Bindings.describe(&"kick", false) == "I", "damaged file falls back to defaults")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Bindings.reset()
 
 
 # The integer version must equal the formula as specified.

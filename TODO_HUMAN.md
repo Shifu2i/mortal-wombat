@@ -30,35 +30,23 @@ you complete them.
 - [ ] Fill in `docs/notes.md` from the reference demo dissection.
       Leave this for yourself, not Claude.
 
-## Phase 1 — playtest
+## Playtest
 
-- [ ] Open `scenes/main.tscn`, hit Play.
-- [ ] Verify the seven Definition-of-Done items from
-      `prompts/phase-1-prototype.md`.
-- [ ] Note any feel issues — don't tune yet, just log them for Phase 4.
+- [ ] Play each fighter against Easy, Medium and Hard. Bots measure
+      balance against bots, not whether it is fun or fair for a person.
+- [ ] Judge the three fighters' numbers in `src/characters/roster.gd`,
+      Saltie most of all: bots win least with it.
+- [ ] Try a real gamepad. Special and block moved to the shoulders; they
+      were on Back and Guide, and the OS usually intercepts Guide.
+- [ ] Decide whether platforms should be pass-through. They are solid.
 
-## Phase 1 — art
+## Art
 
-The current look is a procedural polish pass (layered dusk backdrop,
-outlined/shaded polygon wombats, hit sparks, dust, camera shake,
-vignette). That is the ceiling for polygons at 480x270. Going further
-needs a pixel artist — these can't be done from a coding session:
+Fighters are animated polygon rigs, one script each in `src/visual/`.
 
-- [ ] **Wombat sprite sheet.** Idle (4f breathing), run (6f), jump /
-      fall (1f each), bite (3f), kick (4f), roll (4f, loops), block
-      (1f), hitstun (1f). 24x40 px cell, facing right; the code
-      mirrors for left. Drop PNGs under `assets/characters/wombat/`
-      and swap `Visual` in `wombat.tscn` for an `AnimatedSprite2D`.
-      Gameplay code does not need to change — only
-      `_apply_facing_to_visual` / `_refresh_visual_tint` touch the
-      visual node.
-- [ ] **Stage tileset / parallax.** Replace the generated polygons in
-      `test_stage.tscn` (`Backdrop`, `Ground`, platform visuals) with
-      painted layers. Keep the `SGStaticBody2D` nodes exactly where
-      they are; only their visual children change.
-- [ ] **Effect sprites.** `HitSpark` / `DustPuff` are polygon-based and
-      fine, but painted spark and dust frames will read better.
-- [ ] **Pixel font** for the percent labels (the default font is
-      vector and blurs slightly under the integer-scale stretch).
-- [ ] Judge the camera shake amount in `stage_camera.gd` by feel
-      (`shake()` is called with 1.5–6.3 px from `character_base.gd`).
+- [ ] For sprite sheets, write a rig that extends `fighter_rig.gd` and
+      drives an `AnimatedSprite2D`, then point the fighter's `rig` entry
+      in `roster.gd` at it. Nothing else changes.
+- [ ] Painted stage: replace `assets/stage/test_stage.png` (520x310, top
+      left at -20,-20) and leave the collision bodies alone.
+- [ ] Pixel font. The default one blurs a little when scaled up.

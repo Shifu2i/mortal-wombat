@@ -88,6 +88,10 @@ locked decisions and `docs/design.md` for mechanics.
 - **Stage art is baked.** Edit `art_src/stage_source.tscn`, then run
   `art_src/bake_stage.gd`. Collision lives in `test_stage.tscn`, and the
   bot's `PLATFORMS` table must match it (the tests check).
+- **Controls are rebound by editing `InputMap` only** (`KeyBindings`),
+  saved to `user://controls.cfg`. Menus read `MenuNav`, whose fixed
+  arrows/Enter/Esc keep them usable under any layout. Add new player
+  actions to `KeyBindings.ACTIONS`.
 - **Tests**: `godot --headless -s res://tests/run_tests.gd`. Run them
   after any sim change; the determinism check compares every tick of
   two runs. `-- --bench` times the sim, `-- --ladder N` (0-6) plays bot

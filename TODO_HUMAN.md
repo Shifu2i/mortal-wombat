@@ -34,11 +34,11 @@ you complete them.
 
 - [ ] Play each fighter against Easy, Medium and Hard. Bots measure
       balance against bots, not whether it is fun or fair for a person.
-- [ ] Judge the three fighters' numbers in `src/characters/roster.gd`,
-      Saltie most of all: bots win least with it.
+- [ ] Judge the five fighters' numbers in `src/characters/roster.gd`, and
+      whether fights last about the right time (health is per fighter).
 - [ ] Try a real gamepad. Special and block moved to the shoulders; they
       were on Back and Guide, and the OS usually intercepts Guide.
-- [ ] Decide whether platforms should be pass-through. They are solid.
+- [ ] Check that Sky Drop feels dodgeable and poison is not annoying.
 
 ## Art
 

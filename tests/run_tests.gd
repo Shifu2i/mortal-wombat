@@ -59,6 +59,7 @@ func _run() -> void:
 	_test_menus()
 	_test_settings()
 	_test_bindings()
+	_test_two_pads()
 	_test_knockback()
 	_test_aim()
 	_test_stage()
@@ -130,7 +131,7 @@ func _test_menus() -> void:
 	check(m.rng_seed != seed, "each match gets its own seed")
 	paused = true
 	menu.go(menu.pause)
-	menu.leave_fight(menu.fight)
+	menu.change_fighters()
 	check(not paused and menu.fight.visible, "can change fighters from pause")
 	menu.back()
 	check(menu.title.visible, "and back out to the title")
@@ -152,6 +153,86 @@ func _test_settings() -> void:
 	check(Settings.shake == 2 and not Settings.weather, "bad settings values are ignored or clamped")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Settings.weather = true
+
+
+func _pad_button(device: int, button: int, down: bool) -> void:
+	var e: InputEventJoypadButton = InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = button
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	# Headless Godot updates Input but does not pass events on to nodes.
+	m.get_node("Menu").join._input(e)
+
+
+func _pad_stick(device: int, value: float) -> void:
+	var e: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	e.device = device
+	e.axis = JOY_AXIS_LEFT_X
+	e.axis_value = value
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _test_two_pads() -> void:
+	var menu: Node = m.get_node("Menu")
+	var none: int = menu.join.NOBODY
+	menu.go(menu.join)
+	menu.join._deaf = 0
+	_pad_button(3, JOY_BUTTON_A, true)
+	_pad_button(3, JOY_BUTTON_A, false)
+	_pad_button(3, JOY_BUTTON_X, true)
+	_pad_button(3, JOY_BUTTON_X, false)
+	check(menu.join.sources == [3, none], "one pad cannot take both seats")
+	_pad_button(1, JOY_BUTTON_A, true)
+	_pad_button(1, JOY_BUTTON_A, false)
+	check(menu.join.sources == [3, 1], "second pad becomes player 2")
+
+	menu.go(menu.versus)
+	menu.start_versus([Roster.WOMBAT, Roster.WOMBAT] as Array[int], 0, menu.join.sources)
+	check(m.is_versus() and not menu.versus.visible, "fight starts with two humans")
+	run(60)
+	var a: Fighter = m.fighters[0]
+	var b: Fighter = m.fighters[1]
+	var ax: int = a.px()
+	var bx: int = b.px()
+	_pad_stick(3, 1.0)
+	run(10)
+	check(a.px() > ax and b.px() == bx, "player 1's stick moves only player 1")
+	_pad_stick(3, 0.0)
+	_pad_stick(1, 1.0)
+	ax = a.px()
+	run(10)
+	check(b.px() > bx and a.px() == ax, "player 2's stick moves only player 2")
+	_pad_stick(1, 0.0)
+	_pad_button(1, JOY_BUTTON_X, true)
+	run(2)
+	check(b.move_index == Stats.LIGHT and a.move_index == -1, "player 2's attack is player 2's")
+	_pad_button(1, JOY_BUTTON_X, false)
+	Bindings.rebind(&"kick", Bindings.bindable(_joy(JOY_BUTTON_B)))
+	run(30)
+	_pad_button(3, JOY_BUTTON_B, true)
+	run(2)
+	check(a.move_index == Stats.HEAVY, "rebound buttons work for each pad")
+	_pad_button(3, JOY_BUTTON_B, false)
+	Bindings.reset()
+
+	menu._on_pad_changed(1, false)
+	check(paused and menu.pause.visible and "Player 2" in menu.pause.notice, "unplugging pauses the fight")
+	menu.resume()
+	menu.pause_fight()
+	menu.change_fighters()
+	check(menu.versus.visible, "changing fighters keeps both players")
+	menu.back()
+	check(menu.title.visible, "and backs out to the title")
+
+
+func _joy(button: int) -> InputEventJoypadButton:
+	var e: InputEventJoypadButton = InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = true
+	return e
 
 
 func _press(code: int) -> InputEventKey:

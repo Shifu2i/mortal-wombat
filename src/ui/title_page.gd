@@ -11,7 +11,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	add_row("Fight", func() -> void: menu.go(menu.fight))
+	add_row("Fight a bot", func() -> void: menu.go(menu.fight))
+	add_row("Two players", func() -> void: menu.go(menu.join))
 	add_row("Settings", func() -> void: menu.go(menu.settings))
 	add_row("Controls", func() -> void: menu.go(menu.controls))
 	add_row("How to play", func() -> void: menu.go(menu.help))
@@ -33,7 +34,7 @@ func _draw_behind() -> void:
 	draw_rect(Rect2(Vector2.ZERO, VIEW), Color(0.08, 0.03, 0.10, 0.28))
 	draw_texture(CROSSING, Vector2(366, 66))
 	# Posts holding up the planks.
-	var end: float = 214.0
+	var end: float = 216.0
 	for x in [area.position.x + 14.0, area.end.x - 20.0]:
 		draw_rect(Rect2(x - 1, area.position.y - 6.0, 8, end - area.position.y + 6.0), INK)
 		draw_rect(Rect2(x, area.position.y - 5.0, 6, end - area.position.y + 4.0), WOOD_LO)

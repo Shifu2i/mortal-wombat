@@ -22,6 +22,8 @@ const DEMO_SECONDS: float = 18.0
 
 var title: Page = preload("res://src/ui/title_page.gd").new()
 var fight: Page = preload("res://src/ui/fight_page.gd").new()
+var join: Page = preload("res://src/ui/join_page.gd").new()
+var versus: Page = preload("res://src/ui/versus_page.gd").new()
 var settings: Page = preload("res://src/ui/settings_page.gd").new()
 var controls: Page = preload("res://src/ui/controls_page.gd").new()
 var help: Page = preload("res://src/ui/help_page.gd").new()
@@ -39,17 +41,18 @@ func _ready() -> void:
 	Bindings.load_saved()
 	if Settings.fullscreen and not OS.has_feature("web"):
 		Settings.apply_window()
-	for page: Page in [title, fight, settings, controls, help, pause]:
+	for page: Page in [title, fight, join, versus, settings, controls, help, pause]:
 		page.menu = self
 		add_child(page)
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	go(title)
 
 
 func _process(delta: float) -> void:
 	if _trail.is_empty():
-		if Nav.back():
-			get_tree().paused = true
-			go(pause)
+		# Two players share the screen, so Start pauses rather than restarts.
+		if Nav.back() or (manager.is_versus() and Input.is_action_just_pressed(&"reset")):
+			pause_fight()
 		return
 	if _demo:
 		_demo_left -= delta
@@ -113,6 +116,41 @@ func start_fight(you: int, rival: int, level: int, place: int) -> void:
 	manager.start_match([you, rival] as Array[int], [Manager.HUMAN, level] as Array[int], _fresh_seed())
 
 
+func start_versus(picks: Array[int], place: int, sources: Array[int]) -> void:
+	_demo = false
+	_close_all()
+	habitat.show_place(place)
+	hud.shown = true
+	manager.start_match(picks, [Manager.HUMAN, Manager.HUMAN] as Array[int], _fresh_seed(), sources)
+
+
+func pause_fight(notice: String = "") -> void:
+	pause.notice = notice
+	get_tree().paused = true
+	if _trail.is_empty():
+		go(pause)
+
+
+# A pad dropping out pauses the fight. Plugging any pad back in hands it to
+# the player who lost theirs.
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if not manager.is_versus() or not hud.shown:
+		return
+	var slot: int = manager.sources.find(device)
+	if not connected and slot >= 0:
+		pause_fight("Player %d's gamepad came unplugged" % (slot + 1))
+	elif connected and slot < 0:
+		for i in 2:
+			var s: int = manager.sources[i]
+			if s >= 0 and not s in Input.get_connected_joypads():
+				manager.sources[i] = device
+				join.sources[i] = device
+				pause.notice = "Player %d is back" % (i + 1)
+				return
+	elif connected:
+		pause.notice = "Player %d is back" % (slot + 1)
+
+
 func resume() -> void:
 	_close_all()
 	get_tree().paused = false
@@ -126,9 +164,15 @@ func restart() -> void:
 
 func leave_fight(to: Page) -> void:
 	resume()
-	if to == fight:
-		_trail.append(title)
+	hud.shown = false
 	go(to)
+
+
+func change_fighters() -> void:
+	var two_players: bool = manager.is_versus()
+	resume()
+	_trail.append(title)
+	go(versus if two_players else fight)
 
 
 # Chosen once, outside the sim, so every match plays out differently while

@@ -27,6 +27,7 @@ var inputs: Buffer = Buffer.new()
 var rng: Rng = Rng.new()
 var fighters: Array[Fighter] = []
 var bots: Array[Bot] = [null, null]
+var sources: Array[int] = [Buffer.ANY, Buffer.ANY]  # who drives each human slot
 
 # Presentation only: HUD/overlay read these, the sim never does.
 var last_event: String = ""
@@ -35,8 +36,10 @@ var last_event_frame: int = -1000
 
 # Replaces the current match. Controllers are HUMAN or a Bot.Level. The same
 # seed and inputs always give the same match.
-func start_match(picks: Array[int], controllers: Array[int], seed: int = 0xC0FFEE) -> void:
+func start_match(picks: Array[int], controllers: Array[int], seed: int = 0xC0FFEE,
+		p_sources: Array[int] = [Buffer.ANY, Buffer.ANY]) -> void:
 	rng_seed = seed
+	sources = p_sources.duplicate()
 	# A container that is already ready, so menus can start a match from
 	# their own _ready() while Main is still being set up.
 	var arena: Node = $Fighters
@@ -57,9 +60,15 @@ func start_match(picks: Array[int], controllers: Array[int], seed: int = 0xC0FFE
 	reset_round()
 
 
+# Two people playing. The restart button pauses instead (see GameMenu), so
+# nobody can wipe the other player's fight by accident.
+func is_versus() -> bool:
+	return bots[0] == null and bots[1] == null
+
+
 func reset_round() -> void:
 	clock.reset()
-	inputs.reset(Buffer.sample_device())
+	inputs.reset(Buffer.sample(sources[0]), Buffer.sample(sources[1]))
 	rng.reset(rng_seed)
 	for slot in 2:
 		fighters[slot].reset_match()
@@ -71,7 +80,7 @@ func reset_round() -> void:
 func _physics_process(_delta: float) -> void:
 	if fighters.is_empty():
 		return
-	if bots[0] == null and Input.is_action_just_pressed(&"reset"):
+	if not is_versus() and bots[0] == null and Input.is_action_just_pressed(&"reset"):
 		reset_round()
 		return
 	step()
@@ -106,7 +115,7 @@ func step() -> void:
 func _read(slot: int, me: Fighter, foe: Fighter) -> int:
 	if bots[slot] != null:
 		return bots[slot].think(me, foe)
-	return Buffer.sample_device()
+	return Buffer.sample(sources[slot])
 
 
 # Overlapping grounded fighters slide apart at 1 px/tick each. Moves that

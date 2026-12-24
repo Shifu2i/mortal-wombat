@@ -58,7 +58,7 @@ func _update_side(i: int, delta: float) -> void:
 	if key == _shown[i]:
 		return
 	_shown[i] = key
-	var who: String = "You"
+	var who: String = "Player %d" % (i + 1) if _manager.is_versus() else "You"
 	if _manager.bots[i] != null:
 		who = Bot.LEVEL_NAMES[_manager.bots[i].level]
 	side.get_node("Name").text = "%s · %s" % [f.stats.display_name, who]

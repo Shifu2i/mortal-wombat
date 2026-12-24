@@ -85,9 +85,9 @@ static func describe(action: StringName, pad: bool) -> String:
 	return " / ".join(names)
 
 
-# Just the main key, for hints.
-static func short_key(action: StringName) -> String:
-	var keys: Array[InputEvent] = _events(action, false)
+# Just the main key or button, for hints.
+static func short_key(action: StringName, pad: bool = false) -> String:
+	var keys: Array[InputEvent] = _events(action, pad)
 	return _name(keys[0]) if not keys.is_empty() else "-"
 
 

@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Headless checks:  godot --headless -s res://tests/run_tests.gd
-# Add "-- --bench" for sim timing or "-- --ladder N" (0-13) for bot win rates.
+# Add "-- --bench" for sim timing or "-- --ladder N" (0-13) for bot win rates
+# and "-- --balance N" (0-9) for a longer look at one fighter pairing.
 
 const Manager := preload("res://src/core/fight_manager.gd")
 const Bits := preload("res://src/core/input_bits.gd")
@@ -41,6 +42,8 @@ func _process(_delta: float) -> bool:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if "--bench" in args:
 		_bench()
+	elif "--balance" in args:
+		_balance(int(args[args.size() - 1]))
 	elif "--ladder" in args:
 		_ladder(int(args[args.size() - 1]))
 	else:
@@ -71,6 +74,7 @@ func _run() -> void:
 	_test_walls()
 	_test_wall_bounce()
 	_test_no_infinite()
+	_test_combo_cap()
 	_test_multihit()
 	_test_sky_drop()
 	_test_poison()
@@ -523,6 +527,54 @@ func _test_no_infinite() -> void:
 		check(worst < 120, "%s corner mash releases (%d ticks)" % [a.stats.display_name, worst])
 
 
+# However it is done, a fifth attack in a row never lands.
+func _test_combo_cap() -> void:
+	for c in Roster.all().size():
+		for button in [Bits.LIGHT, Bits.HEAVY, Bits.SPECIAL, Bits.LIGHT | Bits.JUMP]:
+			match_(c, Roster.CROCODILE)
+			run(60)
+			var a: Fighter = m.fighters[0]
+			var b: Fighter = m.fighters[1]
+			var real_health: int = b.stats.max_health
+			b.stats.max_health = 99999
+			b.health = 60000
+			place(b, 464)
+			place(a, 430)
+			var mash: Dictionary = {}
+			for i in range(1, 1200, 2):
+				mash[i] = button | Bits.RIGHT
+			script_input(0, mash)
+			var chain: int = 0
+			var worst: int = 0
+			var last_id: int = -1
+			var hits: int = 0
+			var quiet: int = 99
+			for i in 1100:
+				run(1)
+				quiet += 1
+				if b.fsm.state == Fsm.State.HITSTUN:
+					quiet = 0
+				if b.hits_taken != hits:
+					hits = b.hits_taken
+					if a.attacks_started != last_id:
+						last_id = a.attacks_started
+						chain += 1
+						worst = maxi(worst, chain)
+				elif quiet >= Fighter.COMBO_GAP:
+					chain = 0
+			b.stats.max_health = real_health
+			check(worst <= Fighter.COMBO_MAX, "%s button %d combo stops at 4 (%d)" % [a.stats.display_name, button, worst])
+
+	# Two hits of one Death Roll are one attack.
+	match_(Roster.CROCODILE, Roster.CROCODILE)
+	run(60)
+	place(m.fighters[0], 200)
+	place(m.fighters[1], 238)
+	script_input(0, {2: Bits.SPECIAL})
+	run(40)
+	check(m.fighters[1].hits_taken >= 2 and m.fighters[1].combo_attacks <= 1, "a multi-hit attack counts once")
+
+
 func _test_multihit() -> void:
 	match_(Roster.CROCODILE, Roster.CROCODILE)
 	run(60)
@@ -570,6 +622,27 @@ func _bench() -> void:
 				f.move_and_slide()
 		print("  of which move_and_slide: %.1f us" % ((Time.get_ticks_usec() - slide) / 3000.0))
 		print("BENCH %s: %.1f us/tick, %d nodes" % [mode[0], best / 3000.0, get_node_count()])
+
+
+# KO share for one pairing over many seeds, at two skill levels. Jobs 0-9.
+func _balance(job: int) -> void:
+	var pairs: Array = []
+	for a in Roster.all().size():
+		for b in range(a + 1, Roster.all().size()):
+			pairs.append([a, b])
+	var who: Array = pairs[job]
+	var kos: Array[int] = [0, 0]
+	var longest: int = 0
+	for level in [Bot.Level.MEDIUM, Bot.Level.HARD]:
+		for seed in 6:
+			for swap in 2:
+				m.start_match([who[swap], who[1 - swap]] as Array[int], [level, level] as Array[int], 50000 + seed * 131 + level)
+				for i in 16000:
+					m.step()
+					longest = maxi(longest, maxi(m.fighters[0].combo_attacks, m.fighters[1].combo_attacks))
+				kos[0] += m.fighters[1 - swap].falls
+				kos[1] += m.fighters[swap].falls
+	print("BAL %d %d %d %d %d" % [who[0], who[1], kos[0], kos[1], longest])
 
 
 # Two minutes per pairing, both slot orders, every matchup. Takes one job

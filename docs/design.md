@@ -84,8 +84,16 @@ hop. Walking or rolling into a wall just stops.
 
 ## Combos
 
-Each extra hit on an already stunned fighter stuns for 30% less, down to
-15%. Without that, walls would allow endless corner combos.
+A combo is attacks landed with less than 0.4 seconds between them. It ends
+at four: the victim becomes untouchable until they have recovered and had
+0.7 seconds to get away. An attack that hits several times, like Death Roll,
+counts once. Within a combo each extra hit also stuns for 30% less.
+
+## Balance
+
+Bots of equal skill, five fighters, about 400 KOs per pairing: every pairing
+falls between 48% and 52%. Re-measure with `-- --balance N` after touching
+`roster.gd`.
 
 ## Block
 

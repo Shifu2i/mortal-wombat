@@ -155,9 +155,11 @@ func _land(attacker: Fighter, move: Resource, victim: Fighter) -> void:
 		# Bursts outward from the landing point, whichever way they faced.
 		var away: bool = victim.fixed_position_x >= attacker.fixed_position_x
 		angle = move.angle_degrees if away else 180 - move.angle_degrees
-	victim.apply_hit(move, damage, angle)
+	victim.apply_hit(move, damage, angle, attacker.attacks_started)
 	if victim.is_ko():
 		_announce("KO!")
+	elif victim.combo_attacks >= Fighter.COMBO_MAX:
+		_announce("COMBO BREAK")
 
 
 func _announce(text: String) -> void:

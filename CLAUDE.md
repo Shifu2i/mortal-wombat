@@ -114,8 +114,11 @@ locked decisions and `docs/design.md` for mechanics.
   actions to `KeyBindings.ACTIONS`.
 - **Tests**: `godot --headless -s res://tests/run_tests.gd`. Run them
   after any sim change; the determinism check compares every tick of
-  two runs. `-- --bench` times the sim, `-- --ladder N` (0-13) plays bot
-  matchups for balance.
+  two runs. `-- --bench` times the sim, `-- --ladder N` (0-13) plays quick
+  bot matchups. Judge balance with `-- --balance N` (0-9, one pairing each):
+  the ladder's ~80 KOs per pairing cannot tell 45% from 55%.
+- **Combos stop at `COMBO_MAX` attacks.** Counted per attack, not per hit,
+  and across short recoveries, or mashing would dodge the rule.
 - **Web build**: when only game files change, `godot --headless
   --export-pack "Web" web/play/index.pck` is enough and needs no export
   templates. Update the `index.pck` size in `web/play/index.html` too.

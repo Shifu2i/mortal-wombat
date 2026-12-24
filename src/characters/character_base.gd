@@ -36,6 +36,14 @@ const SHIELD_BREAK_LOCKOUT: int = 90
 # stops at 1 health, so someone still has to land the last hit.
 const POISON_EVERY: int = 24
 
+# A combo is a run of attacks with no COMBO_GAP of breathing room between
+# them. The COMBO_MAX-th one ends it: the victim cannot be touched until
+# they have recovered and had COMBO_ESCAPE ticks to get away. An attack that
+# hits several times counts once.
+const COMBO_MAX: int = 4
+const COMBO_GAP: int = 24
+const COMBO_ESCAPE: int = 40
+
 # Each further hit on an already stunned fighter stuns for less. Without
 # this, the walls allow endless corner combos.
 const COMBO_STUN_LOSS_PCT: int = 30
@@ -72,7 +80,10 @@ var fsm: Fsm = Fsm.new()
 var frame: int = 0
 var health: int = 0
 var falls: int = 0                  # times KO'd
-var combo: int = 0                  # hits taken without recovering
+var combo_attacks: int = 0          # attacks landed on us in this combo
+var combo_hits: int = 0             # same, counting every hit
+var combo_quiet: int = 0            # ticks since we last recovered
+var combo_last_attack: int = -1     # the attacker's attacks_started
 var facing: int = 1
 var grounded: bool = false
 var jumps_used: int = 0
@@ -150,7 +161,7 @@ func _respawn() -> void:
 	velocity.y = 0
 	facing = 1 if slot == 0 else -1
 	health = stats.max_health
-	combo = 0
+	_end_combo()
 	grounded = false
 	jumps_used = 0
 	hitstun = 0
@@ -202,8 +213,12 @@ func tick(bits: int, pressed: int, now: int) -> void:
 	var move_x: int = Bits.axis_x(bits)
 	var launched: bool = is_ko() or (hitstun > 0 and fsm.state == Fsm.State.HITSTUN)
 
-	if fsm.state != Fsm.State.HITSTUN:
-		combo = 0
+	if fsm.state == Fsm.State.HITSTUN:
+		combo_quiet = 0
+	else:
+		combo_quiet += 1
+		if combo_quiet >= COMBO_GAP:
+			_end_combo()
 
 	if fsm.state == Fsm.State.KO:
 		# Not on the first tick, when it is still standing where it was hit.
@@ -414,7 +429,15 @@ func hitbox_overlaps(victim: CharacterBase) -> bool:
 		and dy * 2 < (size.y + victim.stats.half_h * 2) * FX_ONE)
 
 
-func apply_hit(move: Resource, damage: int, angle: int) -> void:
+func _end_combo() -> void:
+	combo_attacks = 0
+	combo_hits = 0
+	combo_quiet = 0
+	combo_last_attack = -1
+
+
+# attack_id tells repeated hits of one attack from separate attacks.
+func apply_hit(move: Resource, damage: int, angle: int, attack_id: int = 0) -> void:
 	var blocked: bool = fsm.state == Fsm.State.BLOCK
 	if blocked:
 		damage = maxi(1, damage / BLOCK_DAMAGE_DIVISOR)
@@ -424,9 +447,15 @@ func apply_hit(move: Resource, damage: int, angle: int) -> void:
 		move.knockback_scale_pct, move.base_knockback)
 	var speed: int = Kb.speed_fx(milli, stats.weight_pct)
 	hitstun = Kb.hitstun(milli)
-	if fsm.state == Fsm.State.HITSTUN:
-		combo += 1
-		hitstun = maxi(1, hitstun * maxi(COMBO_STUN_MIN_PCT, 100 - combo * COMBO_STUN_LOSS_PCT) / 100)
+	if not blocked:
+		hitstun = maxi(1, hitstun * maxi(COMBO_STUN_MIN_PCT, 100 - combo_hits * COMBO_STUN_LOSS_PCT) / 100)
+		combo_hits += 1
+		combo_quiet = 0
+		if attack_id != combo_last_attack:
+			combo_last_attack = attack_id
+			combo_attacks += 1
+		if combo_attacks >= COMBO_MAX:
+			invuln = hitstun + COMBO_ESCAPE
 	if blocked:
 		speed /= BLOCK_KB_DIVISOR
 		hitstun = maxi(1, hitstun / BLOCK_HITSTUN_DIVISOR)
@@ -460,6 +489,6 @@ func apply_hit(move: Resource, damage: int, angle: int) -> void:
 # mean they have not diverged.
 func state_hash() -> int:
 	return hash([fixed_position_x, fixed_position_y, velocity.x, velocity.y,
-		fsm.state, fsm.entered_on_frame, health, falls, combo, facing, jumps_used,
+		fsm.state, fsm.entered_on_frame, health, falls, combo_attacks, combo_hits, combo_quiet, combo_last_attack, facing, jumps_used,
 		hitstun, invuln, stamina, block_lockout, move_index, last_hit_frame,
 		poison, sky_phase, sky_since])

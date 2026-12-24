@@ -130,6 +130,9 @@ locked decisions and `docs/design.md` for mechanics.
   position and drags the visible position right back to where it
   was. `character_base._respawn()` calls
   `sync_to_physics_engine()` for this reason.
+- **Turning round** is per body part (`RigPart.yaw`): head first, tail last,
+  and nothing gets narrower than `min_width`. Never flip the whole rig with
+  `scale.x`; it collapses to a sliver and flips the lean in one frame.
 - **Visual FX** are drawn by one pooled node, `FxLayer`. They use
   `delta` and floats, which is fine because nothing in the sim reads
   them. Variation is index-derived so `SeededRng` stays gameplay-only.

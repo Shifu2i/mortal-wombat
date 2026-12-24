@@ -13,6 +13,15 @@ var offset: Vector2 = Vector2.ZERO
 var turn: float = 0.0
 var stretch: Vector2 = Vector2.ONE
 
+# Which way this part points: 1 right, -1 left, between while turning round.
+# Parts of parts (a jaw) stay at 1 and turn with what they hang from.
+var yaw: float = 1.0
+var yaw_speed: float = 14.0         # yaw per second
+var min_width: float = 0.65         # how narrow it looks seen end on
+
+var _at: Vector2 = Vector2.ZERO     # eased pose, before turning
+var _angle: float = 0.0
+var _size: Vector2 = Vector2.ONE
 var _polys: Array[PackedVector2Array] = []
 var _colors: Array[PackedColorArray] = []
 var _outlined: Array[bool] = []
@@ -50,9 +59,23 @@ func clear_pose() -> void:
 
 # Eases toward the target pose. weight 1 snaps.
 func settle(weight: float) -> void:
-	position = position.lerp(rest + offset, weight)
-	rotation = lerpf(rotation, turn, weight)
-	scale = scale.lerp(stretch, weight)
+	_at = _at.lerp(rest + offset, weight)
+	_angle = lerpf(_angle, turn, weight)
+	_size = _size.lerp(stretch, weight)
+	# Swing round the body's middle line. Depth is faked: position follows
+	# the turn all the way through, but width never drops below min_width.
+	var across: float = sin(yaw * PI * 0.5)
+	var wide: float = maxf(absf(across), min_width) * (1.0 if yaw >= 0.0 else -1.0)
+	transform = Transform2D(
+		Vector2(wide * cos(_angle), sin(_angle)) * _size.x,
+		Vector2(-wide * sin(_angle), cos(_angle)) * _size.y,
+		Vector2(_at.x * across, _at.y))
+
+
+func start_at(at: Vector2) -> void:
+	rest = at
+	_at = at
+	position = at
 
 
 func _draw() -> void:

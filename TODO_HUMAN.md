@@ -34,8 +34,9 @@ you complete them.
 
 - [ ] Play each fighter against Easy, Medium and Hard. Bots measure
       balance against bots, not whether it is fun or fair for a person.
-- [ ] Judge the five fighters' numbers in `src/characters/roster.gd`, and
-      whether fights last about the right time (health is per fighter).
+- [ ] Judge the balance with people. Bots are within 48-52% in every pairing
+      (`src/characters/roster.gd`), but they never exploit a trick the way a
+      person will.
 - [ ] Play two-player with two real gamepads, natively and in a browser.
       Only simulated pads have been tested. Try unplugging one mid-fight.
 - [ ] Check that Sky Drop feels dodgeable and poison is not annoying.

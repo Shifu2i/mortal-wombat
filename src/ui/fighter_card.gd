@@ -19,7 +19,7 @@ static func draw(page: Page, side: int, s: Resource, keys: int) -> void:
 	page.text(s.blurb, r.position + Vector2(8, 10), Page.SIGN)
 	# Bars are relative to the best on the roster.
 	var power: float = (s.moves[0].damage + s.moves[1].damage) / 26.0
-	var bars: Array = [["Health", s.max_health / 260.0], ["Speed", s.walk / 265.0], ["Power", power]]
+	var bars: Array = [["Health", s.max_health / 240.0], ["Speed", s.walk / 265.0], ["Power", power]]
 	for i in 3:
 		var y: float = r.position.y + 21.0 + i * 10.0
 		page.text(bars[i][0], Vector2(r.position.x + 8, y), Page.PAPER)

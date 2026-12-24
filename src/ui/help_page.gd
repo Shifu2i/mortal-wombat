@@ -23,7 +23,7 @@ func _draw_behind() -> void:
 		["Attack", "%s is quick, %s hits hard, %s is your special." % [key.call(&"attack"), key.call(&"kick"), key.call(&"roll")]],
 		["Aim", "Hold a direction in the air. Air hits hurt more."],
 		["Block", "Hold %s. It wears out, then breaks." % key.call(&"block")],
-		["Launch", "The more hurt they are, the further they fly."],
+		["Combo", "Four attacks in a row, then they slip free."],
 		["Drop Bear", "A red ring on the ground? Get out of it."],
 		["Platypus", "Its spur poisons you, unless you block it."]]
 	for i in lines.size():

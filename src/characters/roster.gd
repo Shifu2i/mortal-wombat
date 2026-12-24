@@ -25,7 +25,7 @@ static func all() -> Array[Resource]:
 # All-rounder. Moves match the original Phase 1 prototype.
 static func _wombat() -> Resource:
 	return Stats.make({
-		"display_name": "Wombat", "max_health": 200, "rig": WombatRig,
+		"display_name": "Wombat", "max_health": 190, "rig": WombatRig,
 		"home": Habitat.Place.HIGH_COUNTRY,
 		"blurb": "All-rounder. Rolls through trouble.",
 		"moves": [
@@ -45,12 +45,12 @@ static func _wombat() -> Resource:
 	})
 
 
-# Fast and floaty, but light and low on health.
+# Fast and floaty, but light, so everything sends it flying.
 static func _kangaroo() -> Resource:
 	return Stats.make({
-		"display_name": "Kangaroo", "max_health": 172, "rig": KangarooRig,
+		"display_name": "Kangaroo", "max_health": 180, "rig": KangarooRig,
 		"home": Habitat.Place.OUTBACK,
-		"blurb": "Fast and floaty. Light, with less health.",
+		"blurb": "Fast and floaty. Easy to launch.",
 		"half_w": 10, "half_h": 22, "weight_pct": 86,
 		"walk": 265, "jump": 460, "double_jump": 400, "gravity": 21, "max_fall": 480,
 		"moves": [
@@ -61,7 +61,7 @@ static func _kangaroo() -> Resource:
 				"reach_px": 17},
 			{"move_name": "Tail Kick", "anim": &"kick",
 				"startup": 8, "active_end": 12, "total": 24,
-				"damage": 12, "base_knockback": 46, "knockback_scale_pct": 135,
+				"damage": 13, "base_knockback": 46, "knockback_scale_pct": 135,
 				"angle_degrees": 42, "size_px": Vector2i(28, 16),
 				"offset_px": Vector2i(20, 2), "reach_px": 22},
 			{"move_name": "Boomer Leap", "anim": &"leap",
@@ -78,7 +78,7 @@ static func _kangaroo() -> Resource:
 # Slow and hard to launch. Everything it lands hurts.
 static func _crocodile() -> Resource:
 	return Stats.make({
-		"display_name": "Saltie", "max_health": 260, "rig": CrocodileRig,
+		"display_name": "Saltie", "max_health": 240, "rig": CrocodileRig,
 		"home": Habitat.Place.BILLABONG,
 		"blurb": "Slow heavyweight. Hard to launch.",
 		"half_w": 16, "half_h": 16, "weight_pct": 138,
@@ -139,7 +139,7 @@ static func _drop_bear() -> Resource:
 # Hit and run. Weak blows, but the venom keeps working after it leaves.
 static func _platypus() -> Resource:
 	return Stats.make({
-		"display_name": "Platypus", "max_health": 165, "rig": PlatypusRig,
+		"display_name": "Platypus", "max_health": 180, "rig": PlatypusRig,
 		"home": Habitat.Place.FERN_CREEK,
 		"blurb": "Hit and run. Poison keeps hurting you.",
 		"half_w": 14, "half_h": 15, "weight_pct": 90,
@@ -152,7 +152,7 @@ static func _platypus() -> Resource:
 				"reach_px": 18},
 			{"move_name": "Tail Slap", "anim": &"tail",
 				"startup": 7, "active_end": 11, "total": 22,
-				"damage": 12, "base_knockback": 44, "knockback_scale_pct": 125,
+				"damage": 13, "base_knockback": 44, "knockback_scale_pct": 125,
 				"angle_degrees": 48, "size_px": Vector2i(30, 18),
 				"offset_px": Vector2i(20, 0), "reach_px": 21},
 			{"move_name": "Venom Spur", "anim": &"spur",

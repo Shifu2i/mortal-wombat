@@ -91,7 +91,7 @@ static func _crocodile() -> Resource:
 				"reach_px": 22},
 			{"move_name": "Tail Sweep", "anim": &"tail",
 				"startup": 9, "active_end": 14, "total": 28,
-				"damage": 18, "base_knockback": 56, "knockback_scale_pct": 135,
+				"damage": 14, "base_knockback": 46, "knockback_scale_pct": 115,
 				"angle_degrees": 30, "size_px": Vector2i(36, 18),
 				"offset_px": Vector2i(24, 2), "reach_px": 26},
 			{"move_name": "Death Roll", "anim": &"spin",

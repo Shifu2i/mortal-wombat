@@ -40,6 +40,10 @@ const POISON_EVERY: int = 24
 # this, the walls allow endless corner combos.
 const COMBO_STUN_LOSS_PCT: int = 30
 const COMBO_STUN_MIN_PCT: int = 15
+# Launched fighters rebound off the side walls.
+const BOUNCE_PCT: int = 45          # of the speed they hit it at
+const BOUNCE_HOP: int = 130         # 1/100 px per tick, upward
+const BOUNCE_MIN: int = 100         # slower than this just stops
 const KO_TICKS: int = 80            # knockdown before respawning
 
 # Sky drop phases. RISE and HANG are out of reach; LAND is the long recovery that makes a miss punishable.
@@ -92,6 +96,7 @@ var sky_since: int = 0             # frame this phase began
 var hits_taken: int = 0
 var last_hit_damage: int = 0
 var last_hit_blocked: bool = false
+var wall_hits: int = 0
 var alt_colours: bool = false
 var attacks_started: int = 0
 
@@ -195,12 +200,14 @@ func tick(bits: int, pressed: int, now: int) -> void:
 			health = maxi(1, health - 1)
 
 	var move_x: int = Bits.axis_x(bits)
+	var launched: bool = is_ko() or (hitstun > 0 and fsm.state == Fsm.State.HITSTUN)
 
 	if fsm.state != Fsm.State.HITSTUN:
 		combo = 0
 
 	if fsm.state == Fsm.State.KO:
-		if grounded:
+		# Not on the first tick, when it is still standing where it was hit.
+		if grounded and state_frame() > 1:
 			vx = 0
 		if state_frame() >= KO_TICKS:
 			_respawn()
@@ -257,6 +264,10 @@ func tick(bits: int, pressed: int, now: int) -> void:
 	vel.x = vx
 	vel.y = vy
 	move_and_slide()
+	if launched and is_on_wall() and absi(vx) >= Stats.to_fx(BOUNCE_MIN):
+		velocity.x = -vx * BOUNCE_PCT / 100
+		velocity.y = mini(velocity.y, -Stats.to_fx(BOUNCE_HOP))
+		wall_hits += 1
 
 
 # Priority: block > special > heavy > light.

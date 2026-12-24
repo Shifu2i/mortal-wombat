@@ -69,6 +69,7 @@ func _run() -> void:
 	_test_block()
 	_test_ko_and_reset()
 	_test_walls()
+	_test_wall_bounce()
 	_test_no_infinite()
 	_test_multihit()
 	_test_sky_drop()
@@ -471,6 +472,31 @@ func _test_walls() -> void:
 			run(1)
 			out = out or b.px() < 0 or b.px() > 480
 		check(not out and b.falls == 0 and b.grounded, "stays in the arena (%d)" % side)
+
+
+func _test_wall_bounce() -> void:
+	match_(Roster.WOMBAT, Roster.KANGAROO)
+	run(60)
+	var b: Fighter = m.fighters[1]
+	place(b, 430)
+	b.health = 60
+	b.apply_hit(m.fighters[0].stats.moves[1], 13, 20)
+	var furthest: int = 0
+	for i in 60:
+		run(1)
+		furthest = maxi(furthest, b.px())
+	check(b.wall_hits >= 1, "a launched fighter hits the wall")
+	check(b.px() < furthest - 8, "and bounces back off it (%d to %d)" % [furthest, b.px()])
+
+	match_(Roster.WOMBAT, Roster.KANGAROO)
+	run(60)
+	place(m.fighters[0], 30)
+	var left: Dictionary = {}
+	for i in range(1, 60):
+		left[i] = Bits.LEFT
+	script_input(0, left)
+	run(50)
+	check(m.fighters[0].wall_hits == 0 and m.fighters[0].px() <= 13, "walking into the wall does not bounce")
 
 
 # Mashing in the corner must let the victim act between hits.

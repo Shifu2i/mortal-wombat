@@ -36,8 +36,8 @@ you complete them.
       balance against bots, not whether it is fun or fair for a person.
 - [ ] Judge the five fighters' numbers in `src/characters/roster.gd`, and
       whether fights last about the right time (health is per fighter).
-- [ ] Try a real gamepad. Special and block moved to the shoulders; they
-      were on Back and Guide, and the OS usually intercepts Guide.
+- [ ] Play two-player with two real gamepads, natively and in a browser.
+      Only simulated pads have been tested. Try unplugging one mid-fight.
 - [ ] Check that Sky Drop feels dodgeable and poison is not annoying.
 
 ## Art

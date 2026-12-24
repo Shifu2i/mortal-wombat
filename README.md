@@ -16,7 +16,8 @@ A 2D fighting game with Australian animals, made in Godot 4.
 | Drop Bear | Ambusher               | Sky Drop: climbs out of sight, lands on you |
 | Platypus  | Hit and run            | Venom Spur: poisons on hit |
 
-Each has a home habitat. Fight an Easy, Medium or Hard bot, or a dummy.
+Each has a home habitat. Fight an Easy, Medium or Hard bot, or
+a friend on a second gamepad.
 
 ## Default controls
 

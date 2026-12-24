@@ -111,7 +111,7 @@ static func _drop_bear() -> Resource:
 	return Stats.make({
 		"display_name": "Drop Bear", "max_health": 178, "rig": DropBearRig,
 		"home": Habitat.Place.GUM_FOREST,
-		"blurb": "Ambusher. Climbs out of sight, lands on you.",
+		"blurb": "Ambusher. Drops on you from above.",
 		"half_w": 12, "half_h": 19, "weight_pct": 106,
 		"walk": 180, "jump": 430, "double_jump": 370, "gravity": 21, "max_fall": 540,
 		"moves": [

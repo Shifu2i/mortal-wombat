@@ -7,7 +7,7 @@ extends "res://src/ui/menu_page.gd"
 const Roster := preload("res://src/characters/roster.gd")
 const Bot := preload("res://src/ai/bot_brain.gd")
 const Habitat := preload("res://src/visual/habitat.gd")
-const Bindings := preload("res://src/ui/key_bindings.gd")
+const Card := preload("res://src/ui/fighter_card.gd")
 
 var you: int = Roster.WOMBAT
 var rival: int = Roster.KANGAROO
@@ -61,24 +61,5 @@ func _preview() -> void:
 
 func _draw_behind() -> void:
 	heading("CHOOSE YOUR FIGHTER", 7)
-	_card(Rect2(8, 219, 229, 45), Roster.all()[you], true)
-	_card(Rect2(243, 219, 229, 45), Roster.all()[rival], false)
-
-
-func _card(r: Rect2, s: Resource, mine: bool) -> void:
-	plank(r, 3 if mine else 8)
-	text(s.blurb, r.position + Vector2(8, 10), SIGN)
-	# Bars are relative to the best on the roster.
-	var power: float = (s.moves[0].damage + s.moves[1].damage) / 30.0
-	var bars: Array = [["Health", s.max_health / 260.0], ["Speed", s.walk / 265.0], ["Power", power]]
-	for i in 3:
-		var y: float = r.position.y + 21.0 + i * 10.0
-		text(bars[i][0], Vector2(r.position.x + 8, y), PAPER)
-		draw_rect(Rect2(r.position.x + 47, y - 6, 42, 6), INK)
-		draw_rect(Rect2(r.position.x + 48, y - 5, 40.0 * minf(1.0, bars[i][1]), 4), Color(0.9, 0.42, 0.18))
-	var keys: Array[StringName] = [&"attack", &"kick", &"roll"]
-	for i in 3:
-		var line: String = s.moves[i].move_name
-		if mine:
-			line = "%s: %s" % [Bindings.short_key(keys[i]), line]
-		text(line, r.position + Vector2(100, 21 + i * 10), PAPER)
+	Card.draw(self, 0, Roster.all()[you], Card.KEYBOARD)
+	Card.draw(self, 1, Roster.all()[rival], Card.NO_KEYS)

@@ -56,6 +56,14 @@ fighter select, settings, controls, how to play and pause. Keyboard, pad and
 mouse all work. Bots spar behind the title. Settings cover fullscreen,
 screen shake, hit flashes and weather, and are saved.
 
+## Two players
+
+"Two players" on the title screen. Each person presses a button on their own
+gamepad to join; one of them may use the keyboard. Both pick a fighter at the
+same time and the fight starts when both are ready. Start pauses rather than
+restarts, and an unplugged gamepad pauses the fight until it, or another, is
+connected. Both players share one button layout.
+
 ## Habitats
 
 | Place        | Home of   |

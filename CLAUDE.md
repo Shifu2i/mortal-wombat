@@ -61,8 +61,11 @@ locked decisions and `docs/design.md` for mechanics.
 - All gameplay collision/movement uses the SG types: `SGFixedNode2D`,
   `SGCharacterBody2D`, `SGStaticBody2D`, `SGArea2D`,
   `SGRectangleShape2D`, with `SGFixedVector2` / `SGFixed` for math.
-- 2 input slots are wired from day one even though Phase 1 has one
-  human player + one immobile dummy. Slot 2 is fed empty inputs.
+- **Each human slot has an input source** (`FightManager.sources`): ANY
+  for playing alone, or KEYBOARD / a pad's device id in two-player.
+  `InputBuffer.sample()` looks up the shared `InputMap` layout on that
+  device, because Input actions cannot say which pad was pressed.
+- In two-player the restart button pauses instead, and losing a pad pauses.
 - Knockback numbers are placeholders for Phase 4+ tuning; the formula
   shape is locked. `Knockback` evaluates it in exact integer 1/1000ths,
   so it equals the spec with no floats. Fighter weight scales launch

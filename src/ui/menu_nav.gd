@@ -17,9 +17,11 @@ static func y() -> int:
 	return int(_hit(&"ui_down", &"move_down")) - int(_hit(&"ui_up", &"move_up"))
 
 
-# Moving wins, so Space or Enter bound to a direction does not also select.
+# Jump is here because it is A on a pad, which Godot's own ui_accept does
+# not include. Moving wins, so Space or Enter bound to a direction does not also select.
 static func accept() -> bool:
-	return x() == 0 and y() == 0 and _hit(&"ui_accept", &"attack")
+	return x() == 0 and y() == 0 and (
+		_hit(&"ui_accept", &"attack") or Input.is_action_just_pressed(&"jump"))
 
 
 static func back() -> bool:

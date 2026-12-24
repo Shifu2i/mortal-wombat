@@ -10,7 +10,7 @@ extends RefCounted
 # rounding until the final division.
 
 # Launch units -> px/tick. Raw values cross the screen in 16 ticks.
-const SPEED_SCALE: int = 20
+const SPEED_SCALE: int = 18
 const FX_ONE: int = 65536
 
 

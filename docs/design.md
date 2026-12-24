@@ -77,6 +77,11 @@ connected. Both players share one button layout.
 Fights default to the rival's home; "Place" overrides
 it. Scenery only, the arena is identical everywhere.
 
+## Wall bounce
+
+A launched fighter who hits a side wall rebounds at 45% speed with a small
+hop. Walking or rolling into a wall just stops.
+
 ## Combos
 
 Each extra hit on an already stunned fighter stuns for 30% less, down to
@@ -112,4 +117,4 @@ hitstun_frames = floor(launch_speed * 0.4)
 `damage_percent` is the share of their health the victim has lost, AFTER
 the hit. So launches grow as a fighter gets hurt, up to 100.
 
-Launch speed in px/tick is `launch_speed / 20`, divided by fighter weight.
+Launch speed in px/tick is `launch_speed / 18`, divided by fighter weight.

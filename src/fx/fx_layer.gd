@@ -71,6 +71,17 @@ func slam(at: Vector2) -> void:
 		cam.shake(5.0)
 
 
+# A body slamming into a side wall. The middle of the view is x = 240.
+func wall_hit(at: Vector2) -> void:
+	var inward: float = 1.0 if at.x < 240.0 else -1.0
+	for i in 7:
+		_add(Kind.DUST, at + Vector2(-inward * 8.0, (i - 3) * 5.0),
+			Vector2(inward * (34.0 + 12.0 * (i % 3)), (i - 3) * 13.0), 0.34, 2.2, Color(0.93, 0.84, 0.68, 0.85))
+	var cam: Node = get_tree().get_first_node_in_group(&"stage_camera")
+	if cam != null:
+		cam.shake(2.5)
+
+
 # Venom rising off a poisoned fighter. `n` varies the drift.
 func bubble(at: Vector2, n: int) -> void:
 	_add(Kind.DUST, at + Vector2(((n * 7) % 5 - 2) * 4.0, 0), Vector2(((n * 3) % 3 - 1) * 8.0, -26.0),

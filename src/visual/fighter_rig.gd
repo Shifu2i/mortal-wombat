@@ -39,6 +39,7 @@ var _flash: float = 0.0
 var _was_grounded: bool = true
 var _seen_hits: int = 0
 var _seen_attack: int = 0
+var _seen_walls: int = 0
 var _swung_attack: int = 0
 var _was_ko: bool = false
 var _dust_t: float = 0.0
@@ -182,6 +183,11 @@ func _react(delta: float) -> void:
 		_squash_v = 5.5 if fighter.grounded else -5.0
 		if fx != null:
 			fx.dust(feet, 0.0, 6 if fighter.grounded else 3)
+	if fighter.wall_hits != _seen_walls:
+		_seen_walls = fighter.wall_hits
+		_squash_v = -7.0
+		if fx != null:
+			fx.wall_hit(fighter.position)
 	if fighter.hits_taken != _seen_hits:
 		_seen_hits = fighter.hits_taken
 		_flash = 0.07 if Settings.flashes else 0.0

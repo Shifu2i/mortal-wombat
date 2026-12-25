@@ -62,6 +62,7 @@ func _run() -> void:
 	_test_menus()
 	_test_settings()
 	_test_music()
+	_test_sounds()
 	_test_bindings()
 	_test_two_pads()
 	_test_knockback()
@@ -247,6 +248,74 @@ func _test_music() -> void:
 		back.close()
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+
+
+# Steps the sim with the sound watcher following, and returns what it heard.
+func _listen(sfx: Node, ticks: int) -> Dictionary:
+	sfx.heard.clear()
+	for i in ticks:
+		m.step()
+		sfx._physics_process(0.0)
+	return sfx.heard
+
+
+func _test_sounds() -> void:
+	var sfx: Node = m.get_node("Menu").sfx
+	sfx.in_fight = true
+	for c in Roster.all().size():
+		for i in 3:
+			var button: int = [Bits.LIGHT, Bits.HEAVY, Bits.SPECIAL][i]
+			var move: Resource = Roster.all()[c].moves[i]
+			var pair: String = sfx.family(move)
+			var who: String = "%s %s" % [Roster.all()[c].display_name, move.move_name]
+			for hit in [false, true]:
+				match_(c, Roster.CROCODILE)
+				run(60)
+				place(m.fighters[0], 200)
+				place(m.fighters[1], 232 if hit else 440)
+				script_input(0, {2: button})
+				var h: Dictionary = _listen(sfx, 150)
+				var made: bool = h.has(StringName(pair + "_hit"))
+				check(made == hit, "%s %s" % [who, "sounds like a hit" if hit else "makes no hit sound on a miss"])
+				if not hit:
+					check(h.get(StringName(pair + "_miss"), 0) == 1, "%s has one miss sound" % who)
+
+	# Blocked hits sound like the block, not the attack.
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	place(m.fighters[0], 200)
+	place(m.fighters[1], 226)
+	script_input(0, {12: Bits.HEAVY})
+	var guard: Dictionary = {}
+	for i in range(1, 60):
+		guard[i] = Bits.BLOCK
+	script_input(1, guard)
+	var b: Dictionary = _listen(sfx, 40)
+	check(b.has(&"block") and not b.has(&"kick_hit"), "a blocked kick sounds blocked")
+
+	# Ground: dropping in, walking, jumping.
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	var g: Dictionary = _listen(sfx, 60)
+	check(g.get(&"land", 0) == 2 and g.size() == 1, "both fighters land once at the start, then silence")
+	var walk: Dictionary = {}
+	for i in range(1, 40):
+		walk[i] = Bits.RIGHT
+	script_input(0, walk)
+	check(_listen(sfx, 40).get(&"step", 0) >= 3, "walking makes footsteps")
+	script_input(0, {2: Bits.JUMP, 20: Bits.JUMP})
+	g = _listen(sfx, 110)
+	check(g.get(&"jump", 0) == 2 and g.get(&"land", 0) == 1, "two jumps and one landing")
+
+	# Walls and knockouts.
+	place(m.fighters[1], 430)
+	m.fighters[1].health = 5
+	m.fighters[1].apply_hit(m.fighters[0].stats.moves[1], 13, 20)
+	g = _listen(sfx, 70)
+	check(g.has(&"ko") and g.has(&"wall") and g.has(&"body_fall"), "a knockout into the wall is heard: KO, wall, floor")
+
+	sfx.in_fight = false
+	run(30)
+	check(_listen(sfx, 200).is_empty(), "silent outside fights")
 
 
 func _pad_button(device: int, button: int, down: bool) -> void:

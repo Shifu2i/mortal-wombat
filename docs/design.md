@@ -71,6 +71,13 @@ mute switch and "Your own track", which adds a file from the player's device.
 "Music track" picks one tune for everywhere, or Auto: the menu tune in menus,
 and in fights their own track first, then every other fight.
 
+## Sound effects
+
+Every attack sounds different when it misses and when it lands: teeth clack on
+nothing or crunch, claws swish or rip, and so on. A hit cuts the swing sound
+short. Blocks, shield breaks, crits, KOs, footsteps, jumps, landings, bodies
+hitting the floor and wall slams have their own. Heavier animals sound deeper.
+
 ## Habitats
 
 | Place        | Home of   |

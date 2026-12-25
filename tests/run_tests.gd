@@ -182,6 +182,27 @@ func _test_music() -> void:
 	music._process(1.0)
 	check(music._player.stream == music.fight_tune, "fights change the tune")
 	check(is_equal_approx(db_to_linear(music._player.volume_db), 0.25), "slider sets the volume")
+	# Picking a track overrides the menu and fight tunes, wherever you are.
+	music._own.clear()
+	Settings.music_track = "auto"
+	menu.settings.rows[2].on_side.call(1)
+	music._process(1.0)
+	check(Settings.music_track == "dusk" and music._player.stream == music.menu_tune, "a picked track plays at once")
+	music.in_fight = false
+	music._process(1.0)
+	menu.settings.rows[2].on_side.call(1)
+	music._process(1.0)
+	check(music._player.stream == music.fight_tune, "and plays in the menus too")
+	Settings.music_track = "own"
+	music._process(1.0)
+	check(music._player.stream == music.menu_tune and music.track_label() == "Auto", "a missing own track falls back to auto")
+	music._own = [music.fight_tune.duplicate()] as Array[AudioStream]
+	music._process(1.0)
+	check(music._player.stream == music._own[0] and music.track_label() == "Your own", "own track plays when picked")
+	music._own.clear()
+	Settings.music_track = "nonsense"
+	check(music.track_label() == "Auto" and music._wanted() == "dusk", "an unknown saved track means auto")
+	Settings.music_track = "auto"
 	Settings.music_muted = true
 	music._process(1.0)
 	check(music._player.stream_paused, "mute silences it")

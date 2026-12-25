@@ -14,6 +14,8 @@ func _ready() -> void:
 	add_slider("Music volume", func() -> float: return Settings.music_volume / 100.0, _set_volume)
 	add_row("Mute music", Callable(), func() -> String: return "On" if Settings.music_muted else "Off",
 		func(_d: int) -> void: Settings.music_muted = not Settings.music_muted; Settings.save())
+	add_row("Music track", Callable(), func() -> String: return menu.music.track_label(),
+		func(d: int) -> void: menu.music.choose_track(d))
 	add_row("Your own track", func() -> void: menu.music.choose_own(), func() -> String: return menu.music.own_label())
 	add_row("Fullscreen", Callable(), func() -> String: return "On" if Settings.fullscreen else "Off",
 		func(_d: int) -> void: Settings.fullscreen = not Settings.fullscreen; Settings.apply_window(); Settings.save())

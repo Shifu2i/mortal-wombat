@@ -67,8 +67,9 @@ connected. Both players share one button layout.
 ## Music
 
 One tune for the menus, another for fights. Settings has a volume slider, a
-mute switch and "Your own track", which adds a file from the player's device
-to the fight rotation, first and then every other fight.
+mute switch and "Your own track", which adds a file from the player's device.
+"Music track" picks one tune for everywhere, or Auto: the menu tune in menus,
+and in fights their own track first, then every other fight.
 
 ## Habitats
 

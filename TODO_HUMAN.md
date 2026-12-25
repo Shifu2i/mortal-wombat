@@ -52,4 +52,6 @@ Fighters are animated polygon rigs, one script each in `src/visual/`.
       at -20,-20, fighters stand at y = 232 in the image).
 - [ ] Listen to the two tunes in `assets/music/`. They were composed in code
       and checked only by measurement, never by ear.
-- [ ] Sound effects. There is music but no hit, jump or KO sounds yet.
+- [ ] Listen to the sound effects in a real fight. They were made in code and
+      checked by measurement and tests, never by ear. Tune any that feel wrong
+      in `art_src/make_sfx.py`.

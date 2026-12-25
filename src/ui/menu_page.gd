@@ -18,6 +18,8 @@ const PAPER: Color = Color(1.0, 0.93, 0.80)
 const DIM: Color = Color(0.86, 0.72, 0.56)
 
 const ROW_H: float = 17.0
+const SLIDER_W: float = 84.0
+const SLIDER_STEP: float = 0.05
 
 
 class Row:
@@ -25,6 +27,8 @@ class Row:
 	var value: Callable                     # () -> String, optional
 	var on_side: Callable                   # (int) -> void, optional
 	var on_accept: Callable                 # () -> void, optional
+	var level: Callable                     # () -> float 0..1, sliders only
+	var on_level: Callable                  # (float) -> void, sliders only
 
 
 var menu: Node = null                       # the GameMenu that owns this page
@@ -35,6 +39,7 @@ var row_h: float = ROW_H
 var dim_behind: float = 0.0
 
 var _t: float = 0.0
+var _dragging: int = -1                     # slider row held by the mouse
 # Frames to ignore input after opening, so the press that opened this page
 # does not also act on it.
 var _deaf: int = 0
@@ -54,8 +59,16 @@ func add_row(label: String, on_accept: Callable, value: Callable = Callable(), o
 	rows.append(r)
 
 
+func add_slider(label: String, level: Callable, on_level: Callable) -> void:
+	add_row(label, Callable(), Callable(),
+		func(d: int) -> void: on_level.call(clampf(level.call() + d * SLIDER_STEP, 0.0, 1.0)))
+	rows.back().level = level
+	rows.back().on_level = on_level
+
+
 func open() -> void:
 	visible = true
+	_dragging = -1
 	_deaf = 2
 	_opened()
 
@@ -101,13 +114,18 @@ func _activate(side: int) -> void:
 	var r: Row = rows[index]
 	if r.on_accept.is_valid():
 		r.on_accept.call()
-	elif r.on_side.is_valid():
+	elif r.on_side.is_valid() and not r.level.is_valid():
 		r.on_side.call(side)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouse or _deaf > 0:
 		return
+	if _dragging >= 0:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_slide(event.position.x)
+			return
+		_dragging = -1
 	for i in rows.size():
 		if not row_rect(i).has_point(event.position):
 			continue
@@ -115,9 +133,23 @@ func _gui_input(event: InputEvent) -> void:
 			index = i
 		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			index = i
+			if rows[i].level.is_valid():
+				_dragging = i
+				_slide(event.position.x)
+				return
 			# Clicking the left half of a choice steps backwards.
 			_activate(-1 if event.position.x < row_rect(i).get_center().x else 1)
 		return
+
+
+func _slide(x: float) -> void:
+	var bar: Rect2 = slider_rect(_dragging)
+	rows[_dragging].on_level.call(clampf((x - bar.position.x) / bar.size.x, 0.0, 1.0))
+
+
+func slider_rect(i: int) -> Rect2:
+	var r: Rect2 = row_rect(i)
+	return Rect2(r.end.x - SLIDER_W - 38.0, r.position.y + 5.0, SLIDER_W, 5.0)
 
 
 func row_rect(i: int) -> Rect2:
@@ -147,7 +179,18 @@ func _draw_row(i: int) -> void:
 	else:
 		plank(r, i)
 	var ink: Color = INK if picked else PAPER
-	if rows[i].value.is_valid():
+	if rows[i].level.is_valid():
+		text(rows[i].label, r.position + Vector2(9, 11), ink)
+		var level: float = rows[i].level.call()
+		var bar: Rect2 = slider_rect(i)
+		draw_rect(bar.grow(1.0), INK)
+		draw_rect(bar, WOOD_LO.darkened(0.4))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * level, bar.size.y)), Color(0.9, 0.42, 0.18))
+		var knob: Rect2 = Rect2(roundf(bar.position.x + bar.size.x * level) - 2.0, bar.position.y - 2.0, 4, 9)
+		draw_rect(knob.grow(1.0), INK)
+		draw_rect(knob, PAPER)
+		text("%d%%" % roundi(level * 100.0), r.position + Vector2(0, 11), ink, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6.0)
+	elif rows[i].value.is_valid():
 		text(rows[i].label, r.position + Vector2(9, 11), ink)
 		var v: String = rows[i].value.call()
 		if picked and rows[i].on_side.is_valid():

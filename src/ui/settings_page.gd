@@ -6,11 +6,15 @@ const Settings := preload("res://src/ui/settings.gd")
 
 func _init() -> void:
 	super()
-	area = Rect2(130, 66, 220, 0)
+	area = Rect2(130, 62, 220, 0)
 	dim_behind = 0.45
 
 
 func _ready() -> void:
+	add_slider("Music volume", func() -> float: return Settings.music_volume / 100.0, _set_volume)
+	add_row("Mute music", Callable(), func() -> String: return "On" if Settings.music_muted else "Off",
+		func(_d: int) -> void: Settings.music_muted = not Settings.music_muted; Settings.save())
+	add_row("Your own track", func() -> void: menu.music.choose_own(), func() -> String: return menu.music.own_label())
 	add_row("Fullscreen", Callable(), func() -> String: return "On" if Settings.fullscreen else "Off",
 		func(_d: int) -> void: Settings.fullscreen = not Settings.fullscreen; Settings.apply_window(); Settings.save())
 	add_row("Screen shake", Callable(), func() -> String: return Settings.SHAKE_NAMES[Settings.shake],
@@ -23,5 +27,15 @@ func _ready() -> void:
 	add_row("Back", func() -> void: menu.back())
 
 
+func _set_volume(level: float) -> void:
+	var percent: int = clampi(roundi(level * 20.0) * 5, 0, 100)
+	if percent == Settings.music_volume and not Settings.music_muted:
+		return
+	Settings.music_volume = percent
+	# Reaching for the volume means you want to hear it.
+	Settings.music_muted = false
+	Settings.save()
+
+
 func _draw_behind() -> void:
-	heading("SETTINGS", 38)
+	heading("SETTINGS", 36)

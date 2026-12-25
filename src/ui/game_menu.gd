@@ -12,6 +12,7 @@ const Roster := preload("res://src/characters/roster.gd")
 const Bindings := preload("res://src/ui/key_bindings.gd")
 const Settings := preload("res://src/ui/settings.gd")
 const Nav := preload("res://src/ui/menu_nav.gd")
+const Music := preload("res://src/audio/music.gd")
 const Page := preload("res://src/ui/menu_page.gd")
 
 const DEMO_SECONDS: float = 18.0
@@ -20,6 +21,7 @@ const DEMO_SECONDS: float = 18.0
 @onready var habitat: Habitat = $"../TestStage/Art"
 @onready var hud: Hud = $"../Hud"
 
+var music: Music = Music.new()
 var title: Page = preload("res://src/ui/title_page.gd").new()
 var fight: Page = preload("res://src/ui/fight_page.gd").new()
 var join: Page = preload("res://src/ui/join_page.gd").new()
@@ -44,11 +46,13 @@ func _ready() -> void:
 	for page: Page in [title, fight, join, versus, settings, controls, help, pause]:
 		page.menu = self
 		add_child(page)
+	add_child(music)
 	Input.joy_connection_changed.connect(_on_pad_changed)
 	go(title)
 
 
 func _process(delta: float) -> void:
+	music.in_fight = hud.shown
 	if _trail.is_empty():
 		# Two players share the screen, so Start pauses rather than restarts.
 		if Nav.back() or (manager.is_versus() and Input.is_action_just_pressed(&"reset")):

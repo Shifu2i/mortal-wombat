@@ -64,6 +64,12 @@ same time and the fight starts when both are ready. Start pauses rather than
 restarts, and an unplugged gamepad pauses the fight until it, or another, is
 connected. Both players share one button layout.
 
+## Music
+
+One tune for the menus, another for fights. Settings has a volume slider, a
+mute switch and "Your own track", which adds a file from the player's device
+to the fight rotation, first and then every other fight.
+
 ## Habitats
 
 | Place        | Home of   |

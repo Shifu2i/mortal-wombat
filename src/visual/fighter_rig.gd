@@ -30,9 +30,12 @@ var jaw: Part = null                # optional, child of head
 var _parts: Array[Part] = []
 var _t: float = 0.0
 var _phase: float = 0.0
-var _face: float = 1.0              # eased facing, flips the sprite
+var _face: float = 1.0              # eased facing of the body as a whole
+var _seen_facing: int = 1
+var _spin_way: float = 1.0
 var _spin: float = 0.0
-var _lean: float = 0.0
+var _lean: float = 0.0              # target set by the pose
+var _lean_now: float = 0.0          # eased, like the parts
 var _squash: float = 0.0            # + squashed, - stretched; springs to 0
 var _squash_v: float = 0.0
 var _flash: float = 0.0
@@ -52,17 +55,30 @@ func attach(p_fighter: Fighter) -> void:
 	fighter = p_fighter
 	height = fighter.stats.half_h * 2.0
 	position = Vector2(0, fighter.stats.half_h)
-	_face = fighter.facing
+	_seen_facing = fighter.facing
 	_seen_hits = fighter.hits_taken
 	_seen_attack = fighter.attacks_started
 	_swung_attack = _seen_attack
 	_build()
+	# The head looks first, the body follows and the tail swings in last.
+	head.yaw_speed = 19.0
+	head.min_width = 0.5
+	if tail != null:
+		tail.yaw_speed = 11.0
+		tail.min_width = 0.4
+	_face_now(fighter.facing)
+
+
+func _face_now(way: float) -> void:
+	_face = way
+	for p in _parts:
+		if p.get_parent() == self:
+			p.yaw = way
 
 
 func part(at: Vector2, parent: Node2D = null) -> Part:
 	var p: Part = Part.new()
-	p.rest = at
-	p.position = at
+	p.start_at(at)
 	(parent if parent != null else self).add_child(p)
 	_parts.append(p)
 	return p
@@ -117,18 +133,29 @@ func _process(delta: float) -> void:
 					spinning = f >= move.startup and f < move.active_end + 2
 				_pose_attack(move.anim, windup, strike)
 
+	_lean_now = lerpf(_lean_now, _lean, snap)
+	_turn_round(delta, blocking)
 	for p in _parts:
 		p.settle(snap)
 	_place(delta, spinning, blocking)
 
 
-# Whole-body transform: facing flip, squash about the feet, spin about
-# the middle.
-func _place(delta: float, spinning: bool, blocking: bool) -> void:
+func _turn_round(delta: float, blocking: bool) -> void:
 	# Blocking turns the armoured end toward trouble.
 	var want: float = -fighter.facing if blocking and _turns_to_block() else fighter.facing
-	_face = move_toward(_face, want, delta * 16.0)
+	# The sim has already turned, so hurry when a hit or a block is coming.
+	var hurry: float = 2.0 if blocking or fighter.fsm.state == Fsm.State.ATTACK else 1.0
+	_face = move_toward(_face, want, delta * 14.0 * hurry)
+	for p in _parts:
+		if p.get_parent() == self:
+			p.yaw = move_toward(p.yaw, want, delta * p.yaw_speed * hurry)
+
+
+# Whole-body transform: squash about the feet, spin about
+# the middle.
+func _place(delta: float, spinning: bool, blocking: bool) -> void:
 	if spinning:
+		_spin_way = fighter.facing
 		_spin += delta * 22.0
 	else:
 		# Finish the current turn the short way rather than unwinding.
@@ -136,13 +163,14 @@ func _place(delta: float, spinning: bool, blocking: bool) -> void:
 	_squash_v += (-_squash * 420.0 - _squash_v * 24.0) * delta
 	_squash += _squash_v * delta
 
-	var flip: float = _face if absf(_face) > 0.25 else (0.25 if _face >= 0.0 else -0.25)
-	scale = Vector2(flip * (1.0 + _squash), 1.0 - _squash)
-	var angle: float = (_spin + _lean) * signf(flip)
+	scale = Vector2(1.0 + _squash, 1.0 - _squash)
+	# The lean swings through upright as the body comes round.
+	var lean: float = _lean_now * sin(_face * PI * 0.5)
+	var angle: float = _spin * _spin_way + lean
 	if _spins_lengthwise():
 		# Turning about the nose-to-tail axis looks like a vertical flip.
 		scale.y *= cos(_spin)
-		angle = _lean * signf(flip)
+		angle = lean
 		var mid: float = height * 0.42
 		position = Vector2(0, fighter.stats.half_h - mid * (1.0 - cos(_spin)))
 		rotation = angle
@@ -176,6 +204,9 @@ func _react(delta: float) -> void:
 	if _was_ko and not fighter.is_ko():
 		_spin = 0.0
 		_squash = 0.0
+		_seen_facing = fighter.facing
+		_lean_now = 0.0
+		_face_now(fighter.facing)
 	_was_ko = fighter.is_ko()
 	if fighter.grounded != _was_grounded:
 		_was_grounded = fighter.grounded
@@ -183,6 +214,13 @@ func _react(delta: float) -> void:
 		_squash_v = 5.5 if fighter.grounded else -5.0
 		if fx != null:
 			fx.dust(feet, 0.0, 6 if fighter.grounded else 3)
+	if fighter.facing != _seen_facing:
+		_seen_facing = fighter.facing
+		if fighter.grounded:
+			# Dip into the turn and scuff the ground.
+			_squash_v += 2.2
+			if fx != null:
+				fx.dust(feet, -fighter.facing, 2)
 	if fighter.wall_hits != _seen_walls:
 		_seen_walls = fighter.wall_hits
 		_squash_v = -7.0

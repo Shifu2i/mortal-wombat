@@ -73,6 +73,7 @@ func _run() -> void:
 	_test_ko_and_reset()
 	_test_walls()
 	_test_wall_bounce()
+	_test_turning()
 	_test_no_infinite()
 	_test_combo_cap()
 	_test_multihit()
@@ -476,6 +477,36 @@ func _test_walls() -> void:
 			run(1)
 			out = out or b.px() < 0 or b.px() > 480
 		check(not out and b.falls == 0 and b.grounded, "stays in the arena (%d)" % side)
+
+
+# Turning round has to stay smooth: no part collapsing, no sudden tilt.
+func _test_turning() -> void:
+	for c in Roster.all().size():
+		match_(c, Roster.WOMBAT)
+		run(60)
+		var a: Fighter = m.fighters[0]
+		var rig: Node2D = null
+		for view in a.get_children():
+			for n in view.get_children():
+				if n.has_method("attach"):
+					rig = n
+		var right: Dictionary = {}
+		for i in range(1, 40):
+			right[i] = Bits.RIGHT if i < 20 else Bits.LEFT
+		script_input(0, right)
+		var thinnest: float = 9.0
+		var tilt: float = 0.0
+		var was: float = rig.rotation
+		for i in 38:
+			run(1)
+			rig._process(1.0 / 60.0)
+			thinnest = minf(thinnest, rig.body.transform.x.length())
+			tilt = maxf(tilt, absf(rig.rotation - was))
+			was = rig.rotation
+		var who: String = a.stats.display_name
+		check(thinnest > 0.55, "%s keeps its bulk turning (%.2f)" % [who, thinnest])
+		check(tilt < 0.2, "%s does not jerk its lean (%.2f)" % [who, tilt])
+		check(a.facing == -1 and rig.head.transform.x.x < -0.9 and rig.head.position.x < 0.0, "%s ends up facing left" % who)
 
 
 func _test_wall_bounce() -> void:

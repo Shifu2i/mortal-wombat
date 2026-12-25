@@ -10,6 +10,7 @@ const SHAKE_SCALE: PackedFloat32Array = [0.0, 0.45, 1.0]
 static var fullscreen: bool = false
 static var music_volume: int = 60           # percent
 static var music_muted: bool = false
+static var music_track: String = "auto"     # a key of Music.TRACKS
 static var shake: int = 2                   # index into SHAKE_NAMES
 static var flashes: bool = true
 static var weather: bool = true
@@ -22,6 +23,7 @@ static func load_saved(path: String = PATH) -> void:
 	fullscreen = _read(file, "fullscreen", fullscreen)
 	music_volume = clampi(_read(file, "music_volume", music_volume), 0, 100)
 	music_muted = _read(file, "music_muted", music_muted)
+	music_track = _read(file, "music_track", music_track)
 	shake = clampi(_read(file, "shake", shake), 0, SHAKE_NAMES.size() - 1)
 	flashes = _read(file, "flashes", flashes)
 	weather = _read(file, "weather", weather)
@@ -40,6 +42,7 @@ static func save(path: String = PATH) -> void:
 	file.set_value("settings", "fullscreen", fullscreen)
 	file.set_value("settings", "music_volume", music_volume)
 	file.set_value("settings", "music_muted", music_muted)
+	file.set_value("settings", "music_track", music_track)
 	file.set_value("settings", "shake", shake)
 	file.set_value("settings", "flashes", flashes)
 	file.set_value("settings", "weather", weather)

@@ -1,8 +1,9 @@
 class_name Music
 extends Node
 
-# Background music: one tune for the menus, and a rotation for fights that
-# starts with the player's own track if they have added one. Their track
+# Background music. On Auto there is one tune for the menus, and a rotation
+# for fights that starts with the player's own track if they have added one.
+# Otherwise the track picked in Settings plays throughout. Their own track
 # only ever lives on their device: in the browser's storage on the web,
 # in user://music otherwise. Never commit music we do not own.
 
@@ -10,6 +11,8 @@ const Settings := preload("res://src/ui/settings.gd")
 var menu_tune: AudioStreamOggVorbis = preload("res://assets/music/dusk.ogg")
 var fight_tune: AudioStreamOggVorbis = preload("res://assets/music/scrap.ogg")
 const OWN_DIR: String = "user://music"
+# What Settings offers, in order.
+const TRACKS: Dictionary = {"auto": "Auto", "dusk": "Dusk", "scrap": "Scrap", "own": "Your own"}
 const FADE_SECONDS: float = 0.6
 
 # Browsers decode far more formats than Godot, video files included, so the
@@ -75,8 +78,9 @@ var in_fight: bool = false                  # GameMenu keeps this current
 var _player: AudioStreamPlayer = AudioStreamPlayer.new()
 var _web: JavaScriptObject = null
 var _was_in_fight: bool = false
-var _web_playing: bool = false              # their track, in the browser
-var _turn: int = 0                          # position in the fight rotation
+var _own: Array[AudioStream] = []           # their files, outside the browser
+var _playing: String = ""                   # "dusk", "scrap", or "own0", "own1"...
+var _turn: int = -1                         # fights so far, for the rotation
 var _fade: float = 0.0
 
 
@@ -88,24 +92,67 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(WEB_PLAYER, true)
 		_web = JavaScriptBridge.get_interface("wombatMusic")
-	_play(menu_tune)
+	_find_own()
 
 
 func _process(delta: float) -> void:
 	if in_fight != _was_in_fight:
 		_was_in_fight = in_fight
 		if in_fight:
-			_next_fight_tune()
-		else:
-			_play(menu_tune)
-	if _web_playing and _web.label == "":
-		_play(fight_tune)                   # removed, or would not play
+			_turn += 1
+			_find_own()
+	var want: String = _wanted()
+	if want != _playing:
+		_play(want)
 	_fade = minf(1.0, _fade + delta / FADE_SECONDS)
 	var level: float = loudness() * _fade
+	var in_browser: bool = _web != null and _playing.begins_with("own")
 	if _web != null:
-		_web.level(level if _web_playing else 0.0)
+		_web.level(level if in_browser else 0.0)
 	_player.volume_db = linear_to_db(maxf(level, 0.0001))
-	_player.stream_paused = _web_playing or loudness() == 0.0
+	_player.stream_paused = in_browser or loudness() == 0.0
+
+
+func _wanted() -> String:
+	var own: int = _own_count()
+	match Settings.music_track:
+		"dusk", "scrap":
+			return Settings.music_track
+		"own":
+			if own > 0:
+				return "own0"
+	# Auto, or their own track is gone.
+	if not in_fight:
+		return "dusk"
+	var turn: int = _turn % (own + 1)
+	return "own%d" % turn if turn < own else "scrap"
+
+
+func _play(what: String) -> void:
+	_playing = what
+	_fade = 0.0
+	if what.begins_with("own") and _web != null:
+		_web.start()
+		return
+	match what:
+		"dusk":
+			_player.stream = menu_tune
+		"scrap":
+			_player.stream = fight_tune
+		_:
+			_player.stream = _own[what.trim_prefix("own").to_int()]
+	_player.play()
+
+
+func _own_count() -> int:
+	if _web != null:
+		return 1 if _web.ready else 0
+	return _own.size()
+
+
+func _find_own() -> void:
+	if _web == null:
+		_own = own_tunes(OWN_DIR)
 
 
 func _exit_tree() -> void:
@@ -118,29 +165,6 @@ static func loudness() -> float:
 	if Settings.music_muted:
 		return 0.0
 	return pow(Settings.music_volume / 100.0, 2.0)
-
-
-func _play(tune: AudioStream) -> void:
-	_web_playing = false
-	_fade = 0.0
-	_player.stream = tune
-	_player.play()
-
-
-func _next_fight_tune() -> void:
-	var turn: int = _turn
-	_turn += 1
-	if _web != null:
-		if turn % 2 == 0 and _web.ready:
-			_web_playing = true
-			_fade = 0.0
-			_web.start()
-		else:
-			_play(fight_tune)
-		return
-	var tunes: Array[AudioStream] = own_tunes(OWN_DIR)
-	tunes.append(fight_tune)
-	_play(tunes[turn % tunes.size()])
 
 
 # Every .mp3 and .ogg in the folder that Godot can read.
@@ -165,7 +189,24 @@ static func own_tunes(dir: String) -> Array[AudioStream]:
 	return found
 
 
-# --- the settings row ---
+# --- the settings rows ---
+
+func track_label() -> String:
+	var track: String = Settings.music_track
+	if not TRACKS.has(track) or (track == "own" and _own_count() == 0):
+		track = "auto"
+	return TRACKS[track]
+
+
+# Your own is only offered once there is one.
+func choose_track(step: int) -> void:
+	_find_own()
+	var keys: Array = TRACKS.keys()
+	if _own_count() == 0:
+		keys.erase("own")
+	Settings.music_track = keys[posmod(maxi(0, keys.find(Settings.music_track)) + step, keys.size())]
+	Settings.save()
+
 
 func own_label() -> String:
 	if _web == null:

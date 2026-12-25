@@ -50,5 +50,6 @@ Fighters are animated polygon rigs, one script each in `src/visual/`.
       in `roster.gd` at it. Nothing else changes.
 - [ ] Painted stages: replace any PNG in `assets/stage/` (520x310, top left
       at -20,-20, fighters stand at y = 232 in the image).
-- [ ] Music and sound effects. There is no audio yet, so Settings has no
-      volume control; add one with the first sound.
+- [ ] Listen to the two tunes in `assets/music/`. They were composed in code
+      and checked only by measurement, never by ear.
+- [ ] Sound effects. There is music but no hit, jump or KO sounds yet.

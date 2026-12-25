@@ -61,6 +61,7 @@ func check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_test_menus()
 	_test_settings()
+	_test_music()
 	_test_bindings()
 	_test_two_pads()
 	_test_knockback()
@@ -147,10 +148,15 @@ func _test_settings() -> void:
 	var path: String = "user://test_settings.cfg"
 	Settings.shake = 0
 	Settings.weather = false
+	Settings.music_volume = 35
+	Settings.music_muted = true
 	Settings.save(path)
 	Settings.shake = 2
 	Settings.weather = true
+	Settings.music_volume = 60
+	Settings.music_muted = false
 	Settings.load_saved(path)
+	check(Settings.music_volume == 35 and Settings.music_muted, "music settings survive too")
 	check(Settings.shake == 0 and not Settings.weather, "settings survive save and load")
 	var bad: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	bad.store_string("[settings]\nshake=99\nweather=\"yes\"\n")
@@ -159,6 +165,67 @@ func _test_settings() -> void:
 	check(Settings.shake == 2 and not Settings.weather, "bad settings values are ignored or clamped")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Settings.weather = true
+
+
+func _test_music() -> void:
+	# The settings page saves as it goes; put the developer's own file back.
+	var had: bool = FileAccess.file_exists(Settings.PATH)
+	var saved: PackedByteArray = FileAccess.get_file_as_bytes(Settings.PATH) if had else PackedByteArray()
+	var menu: Node = m.get_node("Menu")
+	var music: Node = menu.music
+	Settings.music_muted = false
+	Settings.music_volume = 50
+	music.in_fight = false
+	music._process(1.0)
+	check(music._player.playing and music._player.stream == music.menu_tune, "menu tune plays")
+	music.in_fight = true
+	music._process(1.0)
+	check(music._player.stream == music.fight_tune, "fights change the tune")
+	check(is_equal_approx(db_to_linear(music._player.volume_db), 0.25), "slider sets the volume")
+	Settings.music_muted = true
+	music._process(1.0)
+	check(music._player.stream_paused, "mute silences it")
+
+	# The mouse drags the slider, stops at the ends and unmutes.
+	var page: Control = menu.settings
+	page._deaf = 0
+	var bar: Rect2 = page.slider_rect(0)
+	var e: InputEventMouseButton = InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.pressed = true
+	e.position = bar.get_center()
+	page._gui_input(e)
+	check(Settings.music_volume == 50 and not Settings.music_muted, "clicking the slider sets it and unmutes")
+	var drag: InputEventMouseMotion = InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = bar.end + Vector2(300, 40)
+	page._gui_input(drag)
+	check(Settings.music_volume == 100, "dragging past the end stops at 100")
+	page.rows[0].on_side.call(-1)
+	check(Settings.music_volume == 95, "left turns it down a step")
+
+	# Own tracks: good files load, junk is skipped.
+	var dir: String = "user://test_music"
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file in ["junk.mp3", "notes.txt"]:
+		var f: FileAccess = FileAccess.open(dir.path_join(file), FileAccess.WRITE)
+		f.store_string("not music")
+		f.close()
+	check(music.own_tunes(dir).is_empty(), "files that are not music are skipped")
+	if FileAccess.file_exists("res://assets/music/dusk.ogg"):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path("res://assets/music/dusk.ogg"), ProjectSettings.globalize_path(dir + "/mine.ogg"))
+		check(music.own_tunes(dir).size() == 1, "a player's own file loads")
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(file)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
+	Settings.music_volume = 60
+	if had:
+		var back: FileAccess = FileAccess.open(Settings.PATH, FileAccess.WRITE)
+		back.store_buffer(saved)
+		back.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 
 
 func _pad_button(device: int, button: int, down: bool) -> void:

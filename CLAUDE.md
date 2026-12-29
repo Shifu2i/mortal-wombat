@@ -117,6 +117,11 @@ locked decisions and `docs/design.md` for mechanics.
   thrower, ints only and part of `state_hash()`. `FightManager` moves it and
   lands its hits; `BoomerangView` draws it. `last_hit_move` says what actually
   hit, since a boomerang can land while its owner is mid-kick.
+- **Presses go through a queue** in `character_base` (`_queue_press`,
+  `_next_press`), so free-state code acts on the queued press, not on
+  `pressed`. It is sim state. Sky drop and held block bypass it on purpose.
+- **A parry stun is not a hit** (`shoved`): it must not feed the combo
+  counter, or combos outlive their limit.
 - **Match seeds** are chosen by the menu when a fight starts and handed to
   `start_match`. Tests pass none and get a fixed one.
 - Fonts are bitmap-style: use sizes in multiples of 8. Their `.import`
@@ -127,8 +132,8 @@ locked decisions and `docs/design.md` for mechanics.
   actions to `KeyBindings.ACTIONS`.
 - **Tests**: `godot --headless -s res://tests/run_tests.gd`. Run them
   after any sim change; the determinism check compares every tick of
-  two runs. `-- --bench` times the sim, `-- --ladder N` (0-18) plays quick
-  bot matchups. Judge balance with `-- --balance N` (0-14, one pairing each):
+  two runs. `-- --bench` times the sim, `-- --ladder N` (0-24) plays quick
+  bot matchups. Judge balance with `-- --balance N` (0-20, one pairing each):
   the ladder's ~80 KOs per pairing cannot tell 45% from 55%.
 - **Combos stop at `COMBO_MAX` attacks.** Counted per attack, not per hit,
   and across short recoveries, or mashing would dodge the rule.

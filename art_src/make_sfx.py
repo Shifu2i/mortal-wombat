@@ -183,3 +183,13 @@ save("boomerang_hit", mix((ring([540, 880, 1450], 34, 0.16), 1.0, 0), (crack(0.0
 save("catch", mix((crack(0.04, 1100, 95), 1.0, 0), (ring([700, 1120], 70, 0.08), 0.5, 0)), 0.45)
 # Pressing attack with nothing left in the tank.
 save("tired", mix((whoosh(0.22, 900, 420, q=1.2, peak=0.25), 1.0, 0)), 0.32)
+# Doug. Hair: a long swish; a stinging lash.
+save("whip_miss", mix((whoosh(0.26, 700, 2600, 1200, q=1.5, peak=0.55), 1.0, 0), (whoosh(0.2, 1800, 3900, q=3, peak=0.6), 0.4, 0.05)), 0.48)
+save("whip_hit", mix((crack(0.05, 3300, 85, 0.8), 1.0, 0), (crack(0.14, 1300, 34), 0.6, 0.004), (thump(210, 75, 0.18, 20), 0.75, 0)), 0.88)
+# Discombobulate: one big clap; the same around someone's head, ears ringing.
+save("clap_miss", mix((whoosh(0.1, 600, 1500), 0.4, 0), (crack(0.07, 1500, 60, 0.7), 1.0, 0.07)), 0.6)
+t = t_(0.75)
+ears = np.sin(TAU * 2350 * t + 2.2 * np.sin(TAU * 6 * t)) * np.exp(-t * 4.5)
+save("clap_hit", mix((crack(0.09, 1700, 45, 0.7), 1.0, 0), (thump(190, 65, 0.22, 16), 0.9, 0), (ears, 0.28, 0.05)), 0.92)
+# Parry: a bright ping, unlike anything else.
+save("parry", mix((ring([1760, 2640, 3520, 4700], 9, 0.5), 1.0, 0), (crack(0.02, 4200, 180), 0.8, 0), (thump(320, 140, 0.1, 34), 0.5, 0)), 0.8)

@@ -15,7 +15,7 @@ func _ready() -> void:
 
 
 func _draw_behind() -> void:
-	heading("HOW TO PLAY", 11)
+	heading("HOW TO PLAY", 8)
 	var key: Callable = Bindings.short_key
 	var lines: Array = [
 		["Win", "Empty your rival's health bar for a KO."],
@@ -23,13 +23,15 @@ func _draw_behind() -> void:
 		["Attack", "%s is quick, %s hits hard, %s is your special." % [key.call(&"attack"), key.call(&"kick"), key.call(&"roll")]],
 		["Aim", "Hold a direction as you attack. Air hits hurt more."],
 		["Block", "Hold %s. It wears out, then breaks." % key.call(&"block")],
+		["Parry", "Block just before a hit lands to shove them away."],
 		["Stamina", "Ten attacks in a row empties it. Ease off to refill."],
 		["Combo", "Four attacks in a row, then they slip free."],
 		["Drop Bear", "A red ring on the ground? Get out of it."],
 		["Platypus", "Its spur poisons you, unless you block it."],
-		["Tradie", "His boomerang can hit you again on its way back."]]
+		["Tradie", "His boomerang can hit you again on its way back."],
+		["Doug", "Seeing stars? Your left and right are swapped."]]
 	for i in lines.size():
-		var r: Rect2 = Rect2(40, 36 + i * 19, 400, 16)
+		var r: Rect2 = Rect2(40, 31 + i * 16, 400, 14)
 		plank(r, i)
-		text(lines[i][0], r.position + Vector2(10, 11), SIGN)
-		text(lines[i][1], r.position + Vector2(84, 11), PAPER)
+		text(lines[i][0], r.position + Vector2(10, 10), SIGN)
+		text(lines[i][1], r.position + Vector2(84, 10), PAPER)

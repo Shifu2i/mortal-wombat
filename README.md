@@ -1,6 +1,6 @@
 # Mortal Wombat
 
-A 2D fighting game with Australian animals and one tradie, made in Godot 4.
+A 2D fighting game with Australian animals, a tradie and Doug, made in Godot 4.
 
 ![Gameplay](web/preview.gif)
 
@@ -16,6 +16,7 @@ A 2D fighting game with Australian animals and one tradie, made in Godot 4.
 | Drop Bear | Ambusher               | Sky Drop: climbs out of sight, lands on you |
 | Platypus  | Hit and run            | Venom Spur: poisons on hit |
 | Tradie    | Keeps his distance     | Boomerang: hits on the way out and back |
+| Doug      | In your face           | Discombobulate: swaps your left and right |
 
 Each has a home habitat. Fight an Easy, Medium or Hard bot, or
 a friend on a second gamepad.

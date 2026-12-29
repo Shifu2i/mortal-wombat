@@ -43,6 +43,7 @@ var _was_grounded: bool = true
 var _seen_hits: int = 0
 var _seen_attack: int = 0
 var _seen_walls: int = 0
+var _seen_parries: int = 0
 var _swung_attack: int = 0
 var _was_ko: bool = false
 var _dust_t: float = 0.0
@@ -58,6 +59,7 @@ func attach(p_fighter: Fighter) -> void:
 	_seen_facing = fighter.facing
 	_seen_hits = fighter.hits_taken
 	_seen_attack = fighter.attacks_started
+	_seen_parries = fighter.parries
 	_swung_attack = _seen_attack
 	_build()
 	# The head looks first, the body follows and the tail swings in last.
@@ -112,6 +114,7 @@ func _process(delta: float) -> void:
 			_pose_air(1.0)
 		Fsm.State.BLOCK:
 			blocking = true
+			snap = 1.0                      # the block is instant, so look it
 			_pose_block()
 		Fsm.State.HITSTUN:
 			_pose_hurt()
@@ -147,7 +150,7 @@ func _turn_round(delta: float, blocking: bool) -> void:
 	# Blocking turns the armoured end toward trouble.
 	var want: float = -fighter.facing if blocking and _turns_to_block() else fighter.facing
 	# The sim has already turned, so hurry when a hit or a block is coming.
-	var hurry: float = 2.0 if blocking or fighter.fsm.state == Fsm.State.ATTACK else 1.0
+	var hurry: float = 10.0 if blocking else 2.0 if fighter.fsm.state == Fsm.State.ATTACK else 1.0
 	_face = move_toward(_face, want, delta * 14.0 * hurry)
 	for p in _parts:
 		if p.get_parent() == self:
@@ -229,6 +232,11 @@ func _react(delta: float) -> void:
 		_squash_v = -7.0
 		if fx != null:
 			fx.wall_hit(fighter.position)
+	if fighter.parries != _seen_parries:
+		_seen_parries = fighter.parries
+		_squash_v = -4.0
+		if fx != null:
+			fx.parry(fighter.position + Vector2(fighter.facing * 12.0, -6))
 	if fighter.hits_taken != _seen_hits:
 		_seen_hits = fighter.hits_taken
 		_flash = 0.07 if Settings.flashes else 0.0

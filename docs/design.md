@@ -41,6 +41,7 @@ Numbers live in `src/characters/roster.gd` and are first-pass placeholders.
 | Drop Bear | Ambusher   | Claw Swipe | Fang Lunge | Sky Drop: climb out of sight, steer, fall on them |
 | Platypus | Hit and run | Bill Jab | Tail Slap  | Venom Spur: lunging kick that poisons |
 | Tradie   | Keeps range | Elbow   | Steel Cap  | Boomerang: hits going out and again coming back |
+| Doug     | In your face | Bite   | Hair Whip  | Discombobulate: a two-handed clap that swaps left and right |
 
 **Sky Drop.** Untouchable while climbing and hanging. Steer with left and
 right, press special again to let go early. A red marker shows where it will
@@ -50,6 +51,9 @@ land, and landing leaves the bear open for about a third of a second.
 about 170 px, then chases its owner home. It can hit once each way, turns
 early at a wall or when blocked, and there is only one: no second throw until
 it is caught.
+
+**Dizzy.** Discombobulate swaps the victim's left and right for 1.5 seconds,
+unless blocked. Stars circle their head.
 
 **Poison.** 1 health every 0.4 seconds for 4.8 seconds. Refreshes rather
 than stacking, does nothing if the spur is blocked, and stops at 1 health,
@@ -94,6 +98,7 @@ hitting the floor and wall slams have their own. Heavier animals sound deeper.
 | Gum Forest   | Drop Bear |
 | Fern Creek   | Platypus  |
 | Worksite     | Tradie    |
+| Lounge Room  | Doug      |
 
 Fights default to the rival's home; "Place" overrides
 it. Scenery only, the arena is identical everywhere.
@@ -112,7 +117,7 @@ counts once. Within a combo each extra hit also stuns for 30% less.
 
 ## Balance
 
-Bots of equal skill, six fighters, about 380 KOs per pairing: every pairing
+Bots of equal skill, seven fighters, about 360 KOs per pairing: every pairing
 falls between 47% and 53%. Re-measure with `-- --balance N` after touching
 `roster.gd`.
 
@@ -123,11 +128,24 @@ in a row empties it and further presses do nothing. It starts refilling a
 third of a second after the attack buttons are last pressed and takes 1.5
 seconds to fill. Pressing attack, even with nothing left, restarts that wait.
 
-## Block
+## Block and parry
 
-Takes a quarter of the damage and a fifth of the knockback. Stamina drains
-while held and with each hit absorbed. An empty meter breaks the shield and
-locks it for 1.5 seconds.
+Up on the tick it is pressed, on the ground, and it interrupts the recovery of
+your own attack. Takes a quarter of the damage and a fifth of the knockback;
+projectiles do no damage at all. Stamina drains while held and with each hit
+absorbed. An empty meter breaks the shield and locks it for 1.5 seconds.
+
+A hit landing in the first 4 frames of a block is parried: no damage, and the
+attacker is shoved back with 3 frames of stun. A parried projectile just goes
+home. The block has to have been down for a third of a second first, so
+tapping it repeatedly does not work.
+
+## Input queue
+
+Attack, jump and block presses made while busy (attacking, stunned, blocking)
+wait their turn and come out in order, aimed the way you were holding when you
+pressed. The last three are kept, for up to a second. A jump or roll pressed
+just before landing waits for the ground.
 
 ## Crits
 

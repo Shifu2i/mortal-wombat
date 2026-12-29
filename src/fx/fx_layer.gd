@@ -63,6 +63,19 @@ func impact(at: Vector2, heft: float, blocked: bool) -> void:
 
 
 # Heavy landing.
+# A crisp starburst: bigger and cleaner than a hit.
+func parry(at: Vector2) -> void:
+	_add(Kind.RING, at, Vector2.ZERO, 0.26, 26.0, Color(1, 1, 1, 0.95))
+	_add(Kind.RING, at, Vector2.ZERO, 0.18, 14.0, Color(1.0, 0.85, 0.3, 0.95))
+	for i in 12:
+		var a: float = TAU * i / 12.0
+		_add(Kind.SPARK, at, Vector2(cos(a), sin(a)) * (150.0 if i % 2 == 0 else 95.0), 0.22, 2.0,
+			Color(1, 1, 1) if i % 2 == 0 else Color(1.0, 0.85, 0.3))
+	var cam: Node = get_tree().get_first_node_in_group(&"stage_camera")
+	if cam != null:
+		cam.shake(1.5)
+
+
 func slam(at: Vector2) -> void:
 	dust(at, 0.0, 12)
 	_add(Kind.RING, at, Vector2.ZERO, 0.28, 30.0, Color(1.0, 0.93, 0.78, 0.8))

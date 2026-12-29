@@ -446,9 +446,107 @@ def worksite():
     s.save("worksite")
 
 
+def lounge_room():
+    """Doug's place, the week after Christmas. Everyone else has cleared out."""
+    s = Scene(61)
+    s.sky([(0, (92, 62, 40)), (.35, (134, 94, 56)), (1, (168, 122, 72))])
+    # Lamplight up the wall.
+    s.glow(424, 118, (150, 118, 88, 60, 36), (255, 206, 110), 30)
+    s.d.rectangle([0, 212, W, GROUND], fill=(86, 52, 36)); s.d.line([(0, 212), (W, 212)], fill=(126, 82, 54))
+    s.d.rectangle([0, 18, W, 24], fill=(116, 78, 48)); s.d.line([(0, 25), (W, 25)], fill=(74, 48, 34))
+    # Window onto a warm night.
+    s.d.rectangle([44, 50, 118, 134], fill=(226, 206, 172)); s.d.rectangle([49, 55, 113, 129], fill=(28, 36, 74))
+    for _ in range(26):
+        s.d.point((s.r.randrange(50, 112), s.r.randrange(56, 110)), fill=(200, 210, 240))
+    s.d.ellipse([88, 62, 100, 74], fill=(244, 240, 214))
+    s.d.polygon([(49, 129), (49, 116), (64, 110), (82, 117), (98, 108), (113, 116), (113, 129)], fill=(18, 26, 48))
+    s.d.rectangle([79, 55, 82, 129], fill=(226, 206, 172)); s.d.rectangle([49, 90, 113, 93], fill=(226, 206, 172))
+    for a, b in ((36, 54), (108, 126)):
+        s.d.polygon([(a, 44), (b, 44), (b - (4 if a < 80 else 0), 146), (a + (0 if a < 80 else 4), 146)], fill=(122, 40, 44))
+        for x in range(a + 3, b - 2, 5):
+            s.d.line([(x, 46), (x, 144)], fill=(92, 28, 36))
+    s.d.line([(30, 43), (132, 43)], fill=(196, 150, 70), width=3)
+    # A family of odd frames.
+    for x, y, w, h, c in ((150, 62, 30, 24, (84, 120, 110)), (190, 50, 24, 32, (178, 104, 70)), (224, 66, 34, 24, (96, 104, 146)), (160, 94, 22, 18, (198, 166, 92))):
+        s.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=(66, 40, 28)); s.d.rectangle([x, y, x + w, y + h], fill=c)
+        s.d.polygon([(x, y + h), (x + w * .35, y + h * .45), (x + w * .6, y + h * .75), (x + w * .8, y + h * .5), (x + w, y + h)], fill=mix(c, (30, 24, 30), .4))
+    # Bookshelf, overflowing.
+    s.d.rectangle([450, 60, 520, 226], fill=(64, 38, 28)); s.d.rectangle([450, 60, 453, 226], fill=(104, 66, 44))
+    for y in (92, 126, 160, 194, 224):
+        x = 455
+        while x < 518:
+            w, h = s.r.randrange(3, 8), s.r.randrange(17, 28)
+            c = s.r.choice([(170, 60, 50), (62, 98, 120), (200, 160, 80), (86, 120, 82), (214, 200, 172), (110, 70, 110), (190, 110, 60)])
+            s.d.rectangle([x, y - h, x + w - 1, y], fill=c); s.d.line([(x, y - h + 5), (x + w - 1, y - h + 5)], fill=mix(c, (255, 240, 200), .5))
+            x += w + (s.r.random() < .12) * 5
+        s.d.rectangle([453, y + 1, 520, y + 4], fill=(104, 66, 44))
+
+    # The leather couch.
+    le, hi, lo = (70, 38, 34), (110, 64, 48), (42, 22, 24)
+    s.d.rounded_rectangle([176, 146, 372, 214], 14, fill=le)
+    s.d.rounded_rectangle([182, 146, 366, 154], 5, fill=hi)
+    for x in range(194, 366, 17):
+        for y in (164, 178):
+            s.d.ellipse([x - 1, y - 1, x + 1, y + 1], fill=lo)
+            s.d.line([(x, y), (x + 8, y + 9)], fill=mix(le, lo, .5)); s.d.line([(x, y), (x - 8, y + 9)], fill=mix(le, lo, .5))
+    for a in (188, 247, 306):
+        s.d.rounded_rectangle([a, 188, a + 57, 208], 6, fill=mix(le, hi, .25)); s.d.line([(a + 5, 189), (a + 52, 189)], fill=hi)
+    s.d.rectangle([184, 206, 364, 222], fill=lo)
+    for a, b in ((158, 192), (356, 390)):
+        s.d.rounded_rectangle([a, 166, b, 224], 12, fill=le); s.d.ellipse([a + 3, 166, b - 3, 192], fill=hi); s.d.ellipse([a + 8, 171, b - 8, 187], fill=le)
+    for x in (166, 382):
+        s.d.rectangle([x - 3, 224, x + 3, 231], fill=(48, 28, 22))
+    # A cushion with a kangaroo-coloured pattern, thrown any old how.
+    s.d.polygon([(318, 172), (348, 166), (354, 190), (324, 196)], fill=(206, 130, 84)); s.d.line([(322, 184), (351, 178)], fill=(240, 200, 150), width=2)
+
+    # Side table and lamp.
+    s.d.rectangle([402, 186, 444, 191], fill=(140, 86, 52)); s.d.rectangle([406, 191, 410, 230], fill=(92, 54, 36)); s.d.rectangle([436, 191, 440, 230], fill=(92, 54, 36))
+    s.d.polygon([(418, 186), (428, 186), (432, 168), (426, 152), (420, 152), (414, 168)], fill=(150, 52, 36)); s.d.line([(419, 178), (417, 168), (421, 156)], fill=(224, 130, 84))
+    s.d.rectangle([421, 144, 425, 152], fill=(206, 160, 70))
+    s.d.polygon([(410, 108), (436, 108), (448, 145), (398, 145)], fill=(255, 226, 150)); s.d.polygon([(416, 108), (430, 108), (434, 145), (412, 145)], fill=(255, 246, 204))
+    s.d.line([(398, 145), (448, 145)], fill=(230, 160, 80), width=2)
+
+    # Coffee table: Santa hat, a game controller, a box of something.
+    s.d.rectangle([26, 200, 142, 207], fill=(150, 84, 48)); s.d.line([(26, 200), (142, 200)], fill=(204, 130, 78)); s.d.rectangle([26, 207, 142, 210], fill=(96, 50, 34))
+    for x in (32, 132):
+        s.d.rectangle([x, 210, x + 5, 231], fill=(96, 50, 34))
+    s.d.rectangle([94, 164, 122, 200], fill=(196, 150, 98)); s.d.rectangle([94, 164, 99, 200], fill=(162, 118, 74)); s.d.rectangle([102, 176, 119, 194], fill=(236, 232, 222))
+    s.d.polygon([(107, 190), (104, 182), (110, 185), (112, 179), (115, 186), (117, 183), (115, 190)], fill=(92, 142, 82)); s.d.rectangle([94, 160, 122, 164], fill=(176, 130, 84))
+    s.d.polygon([(38, 196), (46, 182), (60, 178), (70, 188), (66, 197)], fill=(196, 36, 40)); s.d.line([(38, 197), (68, 197)], fill=(246, 244, 240), width=5); s.d.ellipse([68, 188, 77, 197], fill=(250, 248, 244))
+    s.d.rounded_rectangle([76, 194, 92, 200], 3, fill=(44, 44, 52)); s.d.ellipse([74, 195, 80, 203], fill=(44, 44, 52)); s.d.ellipse([88, 195, 94, 203], fill=(44, 44, 52)); s.d.point([(80, 196), (88, 196)], fill=(120, 220, 130))
+    # Green tub of wrapping paper.
+    s.d.polygon([(3, 198), (27, 198), (24, 231), (6, 231)], fill=(34, 104, 70)); s.d.line([(3, 199), (27, 199)], fill=(72, 152, 104), width=2)
+    for k, c in ((6, (220, 70, 64)), (12, (236, 226, 190)), (18, (80, 140, 200)), (23, (240, 190, 80))):
+        s.d.polygon([(k - 4, 198), (k - 2, 188), (k + 3, 186), (k + 4, 198)], fill=c)
+    # Fairy lights nobody has taken down.
+    for x in range(0, W, 3):
+        s.d.point((x, 30 + round(7 * abs(math.sin(x * .03)))), fill=(50, 60, 46))
+    for i, x in enumerate(range(6, W, 17)):
+        y = 32 + round(7 * abs(math.sin(x * .03)))
+        c = ((250, 90, 80), (255, 214, 100), (110, 220, 140), (120, 180, 255))[i % 4]
+        s.soft(lambda g: g.ellipse([x - 4, y - 4, x + 4, y + 4], fill=(*c, 70))); s.d.rectangle([x - 1, y - 1, x + 1, y + 1], fill=c)
+
+    # The good rug, seen from the front edge.
+    for y in range(GROUND, H):
+        s.d.line([(0, y), (W, y)], fill=mix((158, 34, 38), (84, 18, 28), (y - GROUND) / (H - GROUND)))
+    s.d.rectangle([0, GROUND - 1, W, GROUND], fill=(222, 196, 156)); s.d.rectangle([0, GROUND + 1, W, GROUND + 3], fill=(66, 20, 28))
+    for x in range(0, W, 4):
+        s.d.line([(x, GROUND + 1), (x + 1, GROUND + 4)], fill=(222, 196, 156))
+    for x in range(-6, W, 14):
+        s.d.polygon([(x, 243), (x + 7, 239), (x + 14, 243), (x + 7, 247)], fill=(48, 22, 36)); s.d.point((x + 7, 243), fill=(226, 200, 160))
+    s.d.line([(0, 250), (W, 250)], fill=(214, 176, 130)); s.d.line([(0, 252), (W, 252)], fill=(48, 22, 36))
+    for r, (y, n) in enumerate(((263, 15), (281, 19), (301, 23))):
+        for x in range((r % 2) * 28 - 10, W + 30, 56):
+            s.d.ellipse([x - n, y - n * .36, x + n, y + n * .36], fill=(40, 24, 40)); s.d.ellipse([x - n * .8, y - n * .27, x + n * .8, y + n * .27], fill=(222, 196, 160))
+            s.d.ellipse([x - n * .5, y - n * .17, x + n * .5, y + n * .17], fill=(150, 34, 40)); s.d.line([(x - n * .7, y), (x + n * .7, y)], fill=(40, 24, 40))
+            s.d.polygon([(x + 22, y), (x + 28, y - 3), (x + 34, y), (x + 28, y + 3)], fill=(206, 150, 110))
+    s.save("lounge_room")
+
+
 if __name__ == "__main__":
     outback()
     billabong()
     gum_forest()
     fern_creek()
     worksite()
+    lounge_room()

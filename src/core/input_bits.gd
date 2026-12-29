@@ -15,6 +15,10 @@ const SPECIAL: int = 128
 const BLOCK: int = 256
 
 
+static func swap_sides(bits: int) -> int:
+	return (bits & ~(LEFT | RIGHT)) | (LEFT if bits & RIGHT else 0) | (RIGHT if bits & LEFT else 0)
+
+
 static func axis_x(bits: int) -> int:
 	return int(bits & RIGHT != 0) - int(bits & LEFT != 0)
 

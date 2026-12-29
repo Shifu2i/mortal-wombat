@@ -39,4 +39,4 @@ func _draw_behind() -> void:
 		draw_rect(Rect2(x - 1, area.position.y - 6.0, 8, end - area.position.y + 6.0), INK)
 		draw_rect(Rect2(x, area.position.y - 5.0, 6, end - area.position.y + 4.0), WOOD_LO)
 	draw_texture(LOGO, Vector2(114, 10 + roundf(sin(_t * 1.6) * 1.5)))
-	text_on_scene("Five animals, one tradie, no worries.", Vector2(0, 114), PAPER, HORIZONTAL_ALIGNMENT_CENTER, VIEW.x)
+	text_on_scene("Five animals, one tradie, and Doug.", Vector2(0, 114), PAPER, HORIZONTAL_ALIGNMENT_CENTER, VIEW.x)

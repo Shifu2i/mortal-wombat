@@ -21,7 +21,7 @@ extends Resource
 @export var offset_px: Vector2i = Vector2i(12, -10)  # facing right
 @export var reach_px: int = 16              # hitbox distance when aimed
 
-@export var aimable: bool = true            # 8-way aim + bonus in the air
+@export var aimable: bool = true            # 8-way aim, plus a damage bonus in the air
 @export var ground_only: bool = false
 @export var once_per_air: bool = false      # refreshes on landing
 @export var rehit_every: int = 0            # 0 = hits once
@@ -37,6 +37,12 @@ extends Resource
 # Sky drop: climb out of view, steer, then fall on someone. Runs on its
 # own phases (see character_base), so active_end and total only bound it.
 @export var sky_drop: bool = false
+
+# Boomerang: thrown when startup ends, one out at a time. Slows from
+# throw_speed (1/100 px per tick) to nothing over throw_ticks, then returns.
+@export var throws: bool = false
+@export var throw_speed: int = 720
+@export var throw_ticks: int = 46
 
 # Gap to the opponent, in px, at which a bot considers this as a special.
 @export var ai_range: Vector2i = Vector2i(45, 95)

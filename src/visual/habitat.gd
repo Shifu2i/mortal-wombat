@@ -6,16 +6,17 @@ extends Sprite2D
 
 const Settings := preload("res://src/ui/settings.gd")
 
-enum Place { HIGH_COUNTRY, OUTBACK, BILLABONG, GUM_FOREST, FERN_CREEK }
+enum Place { HIGH_COUNTRY, OUTBACK, BILLABONG, GUM_FOREST, FERN_CREEK, WORKSITE }
 const NAMES: PackedStringArray = [
-	"High Country", "Outback", "Billabong", "Gum Forest", "Fern Creek"]
+	"High Country", "Outback", "Billabong", "Gum Forest", "Fern Creek", "Worksite"]
 
 const PICTURES: Array[Texture2D] = [
 	preload("res://assets/stage/high_country.png"),
 	preload("res://assets/stage/outback.png"),
 	preload("res://assets/stage/billabong.png"),
 	preload("res://assets/stage/gum_forest.png"),
-	preload("res://assets/stage/fern_creek.png")]
+	preload("res://assets/stage/fern_creek.png"),
+	preload("res://assets/stage/worksite.png")]
 
 # Air effects wrap inside this box, in picture coordinates.
 const AIR: Vector2 = Vector2(520, 232)
@@ -93,3 +94,13 @@ func _draw() -> void:
 			for i in 18:
 				var p: Vector2 = _wrap(_spot(i) + Vector2(sin(_t * 0.8 + i) * 9.0 + _t * 3.0, _t * -5.0))
 				draw_rect(Rect2(p, Vector2.ONE), Color(1.0, 1.0, 0.8, 0.45 + 0.3 * sin(_t * 2.0 + i)))
+		Place.WORKSITE:
+			# Sawdust, and sparks from someone grinding up on the scaffold.
+			for i in 16:
+				var p: Vector2 = _wrap(_spot(i) + Vector2(_t * (14.0 + i % 5 * 3.0), _t * 5.0 + sin(_t + i) * 4.0))
+				draw_rect(Rect2(p, Vector2.ONE), Color(1.0, 0.88, 0.62, 0.5))
+			if fposmod(_t, 5.0) < 1.7:
+				for i in 9:
+					var k: float = fposmod(_t * 2.6 + i * 0.37, 1.0)
+					var p: Vector2 = Vector2(322, 158) + Vector2(k * (10.0 + i * 2.6), k * k * 34.0 - k * (i % 4) * 4.0)
+					draw_line(p, p + Vector2(-2, -1), Color(1.0, 0.85, 0.4, 1.0 - k), 1.0)

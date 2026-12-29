@@ -32,6 +32,12 @@ const SOUNDS: Dictionary = {
 	&"roll_hit": preload("res://assets/sfx/roll_hit.wav"),
 	&"thrash_miss": preload("res://assets/sfx/thrash_miss.wav"),
 	&"thrash_hit": preload("res://assets/sfx/thrash_hit.wav"),
+	&"elbow_miss": preload("res://assets/sfx/elbow_miss.wav"),
+	&"elbow_hit": preload("res://assets/sfx/elbow_hit.wav"),
+	&"boomerang_miss": preload("res://assets/sfx/boomerang_miss.wav"),
+	&"boomerang_hit": preload("res://assets/sfx/boomerang_hit.wav"),
+	&"catch": preload("res://assets/sfx/catch.wav"),
+	&"tired": preload("res://assets/sfx/tired.wav"),
 	&"sky_climb": preload("res://assets/sfx/sky_climb.wav"),
 	&"sky_miss": preload("res://assets/sfx/sky_miss.wav"),
 	&"sky_hit": preload("res://assets/sfx/sky_hit.wav"),
@@ -60,6 +66,9 @@ class Watch:
 	var swung: int = 0                      # last attack that has made a sound
 	var attack: String = ""                 # its sound family
 	var swing: AudioStreamPlayer = null     # playing its _miss sound
+	var move: Resource = null
+	var caught: int = 0
+	var tired: int = 0
 	var walls: int = 0
 	var jumps: int = 0
 	var sky: int = 0
@@ -115,6 +124,9 @@ func _start_watching(w: Watch, f: Fighter) -> void:
 	w.attacks = f.attacks_started
 	w.swung = f.attacks_started
 	w.swing = null
+	w.move = null
+	w.caught = f.boomerang.caught
+	w.tired = f.tired_presses
 	w.walls = f.wall_hits
 	w.jumps = f.jumps_used
 	w.sky = f.sky_phase
@@ -125,9 +137,17 @@ func _start_watching(w: Watch, f: Fighter) -> void:
 
 
 func _notice_attack(w: Watch) -> void:
+	if w.fighter.tired_presses != w.tired:
+		w.tired = w.fighter.tired_presses
+		play(&"tired", _depth(w.fighter))
+	if w.fighter.boomerang.caught != w.caught:
+		w.caught = w.fighter.boomerang.caught
+		play(&"catch")
 	if w.fighter.attacks_started != w.attacks:
 		w.attacks = w.fighter.attacks_started
-		w.attack = family(w.fighter.current_move()) if w.fighter.move_index >= 0 else w.attack
+		if w.fighter.move_index >= 0:
+			w.move = w.fighter.current_move()
+			w.attack = family(w.move)
 		w.swing = null
 
 
@@ -150,16 +170,18 @@ func _notice_hit(victim: Watch, attacker: Watch) -> void:
 	if f.hits_taken == victim.hits:
 		return
 	victim.hits = f.hits_taken
-	attacker.swung = attacker.attacks
-	if attacker.swing != null:
-		attacker.swing.stop()
-		attacker.swing = null
+	# A boomerang can land while its owner is busy with something else.
+	if f.last_hit_move == attacker.move:
+		attacker.swung = attacker.attacks
+		if attacker.swing != null:
+			attacker.swing.stop()
+			attacker.swing = null
 	if f.last_hit_blocked:
 		if not broke:
 			play(&"block")
 		return
-	play(StringName(attacker.attack + "_hit"), _depth(f))
-	if f.last_hit_damage >= attacker.fighter.move_damage * 2:
+	play(StringName(family(f.last_hit_move) + "_hit"), _depth(f))
+	if f.last_hit_crit:
 		play(&"crit")
 	if f.is_ko():
 		play(&"ko")

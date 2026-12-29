@@ -5,6 +5,7 @@ extends Node2D
 # the stamina bar and the drop marker. Reads the fighter, never writes it.
 
 const Fighter := preload("res://src/characters/character_base.gd")
+const BoomerangView := preload("res://src/visual/boomerang_view.gd")
 # Top of the stage floor. The tests check it against test_stage.tscn.
 const FLOOR_TOP: int = 212
 const ALT_TINT: Color = Color(0.70, 0.86, 1.12)
@@ -14,6 +15,8 @@ const ALT_TINT: Color = Color(0.70, 0.86, 1.12)
 @onready var _bar: ColorRect = $StaminaBar
 
 var _fighter: Fighter = null
+var _seen_tired: int = 0
+var _tired_flash: float = 0.0
 
 
 func _ready() -> void:
@@ -22,6 +25,10 @@ func _ready() -> void:
 	add_child(rig)
 	move_child(rig, 1)
 	rig.attach(_fighter)
+	var rang: BoomerangView = BoomerangView.new()
+	rang.fighter = _fighter
+	rang.z_index = 4
+	add_child(rang)
 	# Mirror matches need telling apart.
 	if _fighter.alt_colours:
 		rig.tint = ALT_TINT
@@ -30,7 +37,7 @@ func _ready() -> void:
 	_bar.position.y = top + 1.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Only show stamina when it is telling you something.
 	var ratio: float = float(_fighter.stamina) / Fighter.STAMINA_MAX
 	var show: bool = ratio < 1.0 or _fighter.block_lockout > 0
@@ -38,6 +45,14 @@ func _process(_delta: float) -> void:
 	_bar_bg.visible = show
 	if show:
 		_bar.size.x = 24.0 * ratio
+		if _fighter.tired_presses != _seen_tired:
+			_seen_tired = _fighter.tired_presses
+			_tired_flash = 0.18
+		if _tired_flash > 0.0:
+			_bar_bg.color = Color(1.0, 0.35, 0.25)
+			_tired_flash -= delta
+		else:
+			_bar_bg.color = Color(0.1, 0.06, 0.08, 0.9)
 		if _fighter.block_lockout > 0:
 			_bar.color = Color(0.85, 0.25, 0.25)
 		elif ratio < 0.33:

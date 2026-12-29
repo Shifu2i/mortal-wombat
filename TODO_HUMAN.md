@@ -34,7 +34,9 @@ you complete them.
 
 - [ ] Play each fighter against Easy, Medium and Hard. Bots measure
       balance against bots, not whether it is fun or fair for a person.
-- [ ] Judge the balance with people. Bots are within 48-52% in every pairing
+- [ ] Play with the new stamina rule. Ten attacks to empty, a third of a
+      second before it refills (`REGEN_DELAY`), 1.5 seconds to fill.
+- [ ] Judge the balance with people. Bots are within 47-53% in every pairing
       (`src/characters/roster.gd`), but they never exploit a trick the way a
       person will.
 - [ ] Play two-player with two real gamepads, natively and in a browser.

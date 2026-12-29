@@ -30,10 +30,15 @@ const DIRS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, 1),
 	Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
 
+# Stamina at which a bot backs off, and at which it comes back for more.
+const PUFFED: int = Fighter.ATTACK_COST * 2
+const RESTED: int = Fighter.ATTACK_COST * 6
+
 enum Plan { APPROACH, HOLD, RETREAT }
 
 # Observation ring: one row of FIELDS ints per tick.
-enum { X, Y, VX, GROUNDED, HURT, ATTACK_ID, FACING, PERCENT, IN_SKY, FIELDS }
+enum { X, Y, VX, GROUNDED, HURT, ATTACK_ID, FACING, PERCENT, IN_SKY,
+	RANG_ID, RANG_X, RANG_Y, FIELDS }
 const MEMORY: int = 32
 
 var level: int = Level.MEDIUM
@@ -47,6 +52,8 @@ var _guard_until: int = 0
 var _judged_attack: int = 0
 var _judged_drop: int = 0
 var _dodging: bool = false
+var _judged_rang: int = 0
+var _puffed: bool = false
 
 
 func _init(p_level: int, seed: int) -> void:
@@ -66,6 +73,8 @@ func reset(seed: int) -> void:
 	_judged_attack = 0
 	_judged_drop = 0
 	_dodging = false
+	_judged_rang = 0
+	_puffed = false
 
 
 func think(me: Fighter, foe: Fighter) -> int:
@@ -99,6 +108,12 @@ func think(me: Fighter, foe: Fighter) -> int:
 		return Bits.BLOCK
 	if _tick >= _plan_until:
 		_pick_plan()
+	if me.stamina < PUFFED:
+		_puffed = true
+	elif me.stamina >= RESTED:
+		_puffed = false
+	if _puffed:
+		return _catch_breath(me, dx)
 	if me.grounded:
 		return _on_ground(me, foe, row, dx, dy)
 	return _in_air(me, foe, dx, dy)
@@ -114,6 +129,10 @@ func _observe(foe: Fighter) -> void:
 	_seen[row + ATTACK_ID] = foe.attacks_started if foe.move_index >= 0 else 0
 	_seen[row + FACING] = foe.facing
 	_seen[row + PERCENT] = foe.hurt_pct()
+	# Which throw, and which way it is going, so each pass is judged once.
+	_seen[row + RANG_ID] = foe.boomerang.attack_id * 2 + int(foe.boomerang.returning_for > 0) if foe.boomerang.live and foe.boomerang.can_hit else 0
+	_seen[row + RANG_X] = foe.boomerang.x >> 16
+	_seen[row + RANG_Y] = foe.boomerang.y >> 16
 	_seen[row + IN_SKY] = int(foe.sky_phase == Fighter.SkyPhase.RISE or foe.sky_phase == Fighter.SkyPhase.HANG)
 
 
@@ -147,8 +166,21 @@ func _should_guard(me: Fighter, row: int, dx: int, dy: int) -> bool:
 		var facing_me: bool = _seen[row + FACING] * dx <= 0
 		if absi(dx) < 80 and absi(dy) < 50 and facing_me and _roll(BLOCK_PCT[level]):
 			_guard_until = _tick + 16
+	var rang: int = _seen[row + RANG_ID]
+	if rang != 0 and rang != _judged_rang:
+		if absi(_seen[row + RANG_X] - me.px()) < 90 and absi(_seen[row + RANG_Y] - me.py()) < 40:
+			_judged_rang = rang
+			if _roll(BLOCK_PCT[level]):
+				_guard_until = _tick + 20
 	return (_tick < _guard_until and me.grounded and me.block_lockout == 0
 		and me.stamina > 40)
+
+
+# Out of puff: keep away without backing into the corner.
+func _catch_breath(me: Fighter, dx: int) -> int:
+	if absi(dx) > 110 or absi(me.px() - STAGE_CENTRE) >= 180:
+		return 0
+	return _dir_bit(-dx)
 
 
 func _pick_plan() -> void:
@@ -173,9 +205,14 @@ func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int) -> int:
 			if heavy and (not light or _roll(want_heavy)):
 				button = Bits.HEAVY
 			return _commit(toward | button)
+		# Overhead: swing up at them from the ground.
+		if dy < -20 and _roll(60):
+			for d in [Vector2i(0, -1), Vector2i(facing_dir, -1)]:
+				if _aim_reaches(me, foe, Stats.LIGHT, dx, dy, d):
+					return _commit(_aim_bits(d) | Bits.LIGHT)
 		var gap: int = absi(dx)
 		var special: Resource = me.stats.moves[Stats.SPECIAL]
-		if (absi(dy) < 24 or special.sky_drop) and gap > special.ai_range.x and gap < special.ai_range.y and _roll(12):
+		if (absi(dy) < 24 or special.sky_drop) and gap > special.ai_range.x and gap < special.ai_range.y and not me.boomerang.live and _roll(12):
 			return _commit(toward | Bits.SPECIAL)
 
 	# Foe overhead: go up and meet them.
@@ -199,12 +236,8 @@ func _on_ground(me: Fighter, foe: Fighter, row: int, dx: int, dy: int) -> int:
 func _in_air(me: Fighter, foe: Fighter, dx: int, dy: int) -> int:
 	if _tick >= _rest_until and _roll(COMMIT_PCT[level]):
 		var index: int = Stats.HEAVY if _roll(40) else Stats.LIGHT
-		var reach: int = me.stats.moves[index].reach_px
-		var size: Vector2i = me.stats.moves[index].size_px
 		for d in DIRS:
-			var o: Vector2i = Fighter.aim_offset(d.x, d.y, reach)
-			if (absi(dx - o.x) * 2 < size.x + foe.stats.half_w * 2
-					and absi(dy - o.y) * 2 < size.y + foe.stats.half_h * 2):
+			if _aim_reaches(me, foe, index, dx, dy, d):
 				var button: int = Bits.HEAVY if index == Stats.HEAVY else Bits.LIGHT
 				return _commit(_aim_bits(d) | button)
 
@@ -224,6 +257,13 @@ static func _reaches(me: Fighter, foe: Fighter, index: int, dx: int, dy: int, di
 	var move: Resource = me.stats.moves[index]
 	return (absi(dx - move.offset_px.x * dir) * 2 < move.size_px.x + foe.stats.half_w * 2
 		and absi(dy - move.offset_px.y) * 2 < move.size_px.y + foe.stats.half_h * 2)
+
+
+static func _aim_reaches(me: Fighter, foe: Fighter, index: int, dx: int, dy: int, d: Vector2i) -> bool:
+	var move: Resource = me.stats.moves[index]
+	var o: Vector2i = Fighter.aim_offset(d.x, d.y, move.reach_px)
+	return (absi(dx - o.x) * 2 < move.size_px.x + foe.stats.half_w * 2
+		and absi(dy - o.y) * 2 < move.size_px.y + foe.stats.half_h * 2)
 
 
 static func _dir_bit(dx: int) -> int:

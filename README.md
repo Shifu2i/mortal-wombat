@@ -1,6 +1,6 @@
 # Mortal Wombat
 
-A 2D fighting game with Australian animals, made in Godot 4.
+A 2D fighting game with Australian animals and one tradie, made in Godot 4.
 
 ![Gameplay](web/preview.gif)
 
@@ -15,6 +15,7 @@ A 2D fighting game with Australian animals, made in Godot 4.
 | Saltie    | Slow heavyweight       | Death Roll: hits several times |
 | Drop Bear | Ambusher               | Sky Drop: climbs out of sight, lands on you |
 | Platypus  | Hit and run            | Venom Spur: poisons on hit |
+| Tradie    | Keeps his distance     | Boomerang: hits on the way out and back |
 
 Each has a home habitat. Fight an Easy, Medium or Hard bot, or
 a friend on a second gamepad.
@@ -23,7 +24,7 @@ a friend on a second gamepad.
 
 | Action                   | Keyboard    | Gamepad     |
 |--------------------------|-------------|-------------|
-| Move, aim in the air     | WASD/arrows | Stick/D-pad |
+| Move, aim attacks       | WASD/arrows | Stick/D-pad |
 | Jump (twice)             | Space       | A           |
 | Light, heavy, special    | J, I, U     | X, Y, LB    |
 | Block                    | K           | RB          |

@@ -40,6 +40,9 @@ func _draw_boxes() -> void:
 		var at: Vector2 = Vector2(f.px(), f.py())
 		var half: Vector2 = Vector2(f.stats.half_w, f.stats.half_h)
 		_boxes.draw_rect(Rect2(at - half, half * 2.0), Color(0.3, 0.9, 1.0, 0.9), false, 1.0)
+		if f.boomerang.live:
+			var rang: Vector2 = Vector2(f.boomerang.x, f.boomerang.y) / 65536.0
+			_boxes.draw_rect(Rect2(rang - Vector2(f.boomerang.HALF), Vector2(f.boomerang.HALF) * 2.0), Color(1, 0.25, 0.2, 0.55))
 		if f.hitbox_live():
 			var size: Vector2 = Vector2(f.current_move().size_px)
 			_boxes.draw_rect(Rect2(at + Vector2(f.move_offset) - size * 0.5, size), Color(1, 0.25, 0.2, 0.55))

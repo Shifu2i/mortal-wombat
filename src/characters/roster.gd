@@ -9,16 +9,17 @@ const KangarooRig := preload("res://src/visual/kangaroo_rig.gd")
 const Habitat := preload("res://src/visual/habitat.gd")
 const DropBearRig := preload("res://src/visual/drop_bear_rig.gd")
 const PlatypusRig := preload("res://src/visual/platypus_rig.gd")
+const TradieRig := preload("res://src/visual/tradie_rig.gd")
 const CrocodileRig := preload("res://src/visual/crocodile_rig.gd")
 
-enum { WOMBAT, KANGAROO, CROCODILE, DROP_BEAR, PLATYPUS }
+enum { WOMBAT, KANGAROO, CROCODILE, DROP_BEAR, PLATYPUS, TRADIE }
 
 static var _all: Array[Resource] = []
 
 
 static func all() -> Array[Resource]:
 	if _all.is_empty():
-		_all = [_wombat(), _kangaroo(), _crocodile(), _drop_bear(), _platypus()]
+		_all = [_wombat(), _kangaroo(), _crocodile(), _drop_bear(), _platypus(), _tradie()]
 	return _all
 
 
@@ -48,7 +49,7 @@ static func _wombat() -> Resource:
 # Fast and floaty, but light, so everything sends it flying.
 static func _kangaroo() -> Resource:
 	return Stats.make({
-		"display_name": "Kangaroo", "max_health": 180, "rig": KangarooRig,
+		"display_name": "Kangaroo", "max_health": 184, "rig": KangarooRig,
 		"home": Habitat.Place.OUTBACK,
 		"blurb": "Fast and floaty. Easy to launch.",
 		"half_w": 10, "half_h": 22, "weight_pct": 86,
@@ -105,11 +106,10 @@ static func _crocodile() -> Resource:
 	})
 
 
-# Ambusher. Vanishes upward, then lands on you. Slow on foot, and a missed
-# drop leaves it wide open.
+# Ambusher. Vanishes upward, then lands on you. Slow on foot.
 static func _drop_bear() -> Resource:
 	return Stats.make({
-		"display_name": "Drop Bear", "max_health": 178, "rig": DropBearRig,
+		"display_name": "Drop Bear", "max_health": 166, "rig": DropBearRig,
 		"home": Habitat.Place.GUM_FOREST,
 		"blurb": "Ambusher. Drops on you from above.",
 		"half_w": 12, "half_h": 19, "weight_pct": 106,
@@ -139,7 +139,7 @@ static func _drop_bear() -> Resource:
 # Hit and run. Weak blows, but the venom keeps working after it leaves.
 static func _platypus() -> Resource:
 	return Stats.make({
-		"display_name": "Platypus", "max_health": 180, "rig": PlatypusRig,
+		"display_name": "Platypus", "max_health": 184, "rig": PlatypusRig,
 		"home": Habitat.Place.FERN_CREEK,
 		"blurb": "Hit and run. Poison keeps hurting you.",
 		"half_w": 14, "half_h": 15, "weight_pct": 90,
@@ -162,5 +162,34 @@ static func _platypus() -> Resource:
 				"offset_px": Vector2i(12, 2),
 				"aimable": false, "once_per_air": true, "drive_x": 340,
 				"poison": 288},
+		],
+	})
+
+
+# Keeps people at arm's length. The boomerang hits going out and coming
+# back, but there is only one, so a bad throw leaves elbows and boots.
+static func _tradie() -> Resource:
+	return Stats.make({
+		"display_name": "Tradie", "max_health": 178, "rig": TradieRig,
+		"home": Habitat.Place.WORKSITE,
+		"blurb": "Keeps you at range. It comes back.",
+		"half_w": 11, "half_h": 22, "weight_pct": 100,
+		"walk": 205, "jump": 420, "double_jump": 360, "gravity": 21, "max_fall": 510,
+		"moves": [
+			{"move_name": "Elbow", "anim": &"elbow",
+				"startup": 3, "active_end": 6, "total": 12,
+				"damage": 7, "base_knockback": 28,
+				"size_px": Vector2i(20, 16), "offset_px": Vector2i(15, -9),
+				"reach_px": 17},
+			{"move_name": "Steel Cap", "anim": &"kick",
+				"startup": 7, "active_end": 11, "total": 23,
+				"damage": 13, "base_knockback": 45, "knockback_scale_pct": 130,
+				"angle_degrees": 38, "size_px": Vector2i(28, 16),
+				"offset_px": Vector2i(19, -4), "reach_px": 21},
+			{"move_name": "Boomerang", "anim": &"boomerang",
+				"startup": 9, "active_end": 10, "total": 24,
+				"damage": 6, "base_knockback": 30, "knockback_scale_pct": 70,
+				"angle_degrees": 35, "throws": true,
+				"ai_range": Vector2i(55, 210)},
 		],
 	})

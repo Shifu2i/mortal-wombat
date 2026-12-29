@@ -132,6 +132,9 @@ func _process(delta: float) -> void:
 				if move.anim == &"spin":
 					spinning = f >= move.startup and f < move.active_end + 2
 				_pose_attack(move.anim, windup, strike)
+				if fighter.grounded:
+					# Rear back to reach up, crouch into a low one.
+					_lean += fighter.move_aim.y * 0.16 * strike
 
 	_lean_now = lerpf(_lean_now, _lean, snap)
 	_turn_round(delta, blocking)
@@ -363,7 +366,4 @@ func _pose_attack(anim: StringName, windup: float, strike: float) -> void:
 
 # Extra rotation for strikes aimed up or down.
 func _aim_tilt() -> float:
-	var o: Vector2 = Vector2(fighter.move_offset)
-	if fighter.grounded or o == Vector2.ZERO:
-		return 0.0
-	return clampf(o.y / 16.0, -1.0, 1.0) * 0.8
+	return fighter.move_aim.y * (0.8 if fighter.move_aim.x != 0 else 1.1)

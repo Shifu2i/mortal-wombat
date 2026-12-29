@@ -100,16 +100,24 @@ func step() -> void:
 	b.tick(inputs.held(1, now), inputs.pressed(1, now), now)
 
 	_separate(a, b)
+	a.boomerang.tick(a.fixed_position_x, a.fixed_position_y)
+	b.boomerang.tick(b.fixed_position_x, b.fixed_position_y)
 
 	# Decide both hits before applying either, so trades really trade.
 	var a_hits: bool = _connects(a, b)
 	var b_hits: bool = _connects(b, a)
+	var a_throw: bool = _boomerang_connects(a, b)
+	var b_throw: bool = _boomerang_connects(b, a)
 	var a_move: Resource = a.current_move()
 	var b_move: Resource = b.current_move()
 	if a_hits:
 		_land(a, a_move, b)
 	if b_hits:
 		_land(b, b_move, a)
+	if a_throw:
+		_land_boomerang(a, b)
+	if b_throw:
+		_land_boomerang(b, a)
 
 
 func _read(slot: int, me: Fighter, foe: Fighter) -> int:
@@ -145,17 +153,42 @@ static func _connects(attacker: Fighter, victim: Fighter) -> bool:
 
 
 func _land(attacker: Fighter, move: Resource, victim: Fighter) -> void:
-	var damage: int = attacker.move_damage
-	if rng.next_int(1, CRIT_DENOM) == 1:
-		damage *= CRIT_MULTIPLIER
-		_announce("CRIT x%d" % CRIT_MULTIPLIER)
 	attacker.last_hit_frame = clock.frame
 	var angle: int = attacker.move_angle
 	if move.sky_drop:
 		# Bursts outward from the landing point, whichever way they faced.
 		var away: bool = victim.fixed_position_x >= attacker.fixed_position_x
 		angle = move.angle_degrees if away else 180 - move.angle_degrees
-	victim.apply_hit(move, damage, angle, attacker.attacks_started)
+	_hurt(victim, move, attacker.move_damage, angle, attacker.attacks_started)
+
+
+static func _boomerang_connects(thrower: Fighter, victim: Fighter) -> bool:
+	return (thrower.boomerang.live and thrower.boomerang.can_hit and victim.hittable()
+		and thrower.boomerang.overlaps(victim.fixed_position_x, victim.fixed_position_y,
+			victim.stats.half_w, victim.stats.half_h))
+
+
+# Knocks them the way it is flying. Blocking it sends it home early.
+func _land_boomerang(thrower: Fighter, victim: Fighter) -> void:
+	# The thrower's own fist may have finished them, or the combo, this tick.
+	if not victim.hittable():
+		return
+	var it: Fighter.Boomerang = thrower.boomerang
+	it.can_hit = false
+	var rightward: bool = it.vx > 0 or (it.vx == 0 and victim.fixed_position_x >= thrower.fixed_position_x)
+	var angle: int = it.move.angle_degrees if rightward else 180 - it.move.angle_degrees
+	_hurt(victim, it.move, it.damage, angle, it.attack_id)
+	if victim.last_hit_blocked and it.returning_for == 0:
+		it.returning_for = 1
+
+
+func _hurt(victim: Fighter, move: Resource, damage: int, angle: int, attack_id: int) -> void:
+	var crit: bool = rng.next_int(1, CRIT_DENOM) == 1
+	if crit:
+		damage *= CRIT_MULTIPLIER
+		_announce("CRIT x%d" % CRIT_MULTIPLIER)
+	victim.apply_hit(move, damage, angle, attack_id)
+	victim.last_hit_crit = crit
 	if victim.is_ko():
 		_announce("KO!")
 	elif victim.combo_attacks >= Fighter.COMBO_MAX:

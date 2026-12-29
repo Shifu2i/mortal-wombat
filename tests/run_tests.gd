@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Headless checks:  godot --headless -s res://tests/run_tests.gd
-# Add "-- --bench" for sim timing or "-- --ladder N" (0-13) for bot win rates
-# and "-- --balance N" (0-9) for a longer look at one fighter pairing.
+# Add "-- --bench" for sim timing or "-- --ladder N" (0-18) for bot win rates
+# and "-- --balance N" (0-14) for a longer look at one fighter pairing.
 
 const Manager := preload("res://src/core/fight_manager.gd")
 const Bits := preload("res://src/core/input_bits.gd")
@@ -81,6 +81,9 @@ func _run() -> void:
 	_test_multihit()
 	_test_sky_drop()
 	_test_poison()
+	_test_boomerang()
+	_test_attack_stamina()
+	_test_ground_aim()
 	_test_determinism()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -460,7 +463,7 @@ func _test_stage() -> void:
 	var stage: Node = m.get_node("TestStage")
 	var body: Node = stage.get_node("Floor")
 	var top: int = (body.fixed_position_y - body.get_node("Shape").shape.extents_y) >> 16
-	check(top == View.FLOOR_TOP, "floor height matches the drop marker")
+	check(top == View.FLOOR_TOP and top == Fighter.Boomerang.FLOOR_PX, "floor height matches the drop marker and boomerang")
 	var art: Node = stage.get_node("Art")
 	var homes: Dictionary = {}
 	for s in Roster.all():
@@ -491,7 +494,7 @@ func _test_sky_drop() -> void:
 	run(24)
 	check(lost(b) >= 14, "lands on the foe")
 	check(a.sky_phase == Fighter.SkyPhase.LAND and a.hittable(), "landing is punishable")
-	run(40)
+	run(Fighter.SKY_LAND_LAG)
 	check(a.sky_phase == Fighter.SkyPhase.NONE and a.move_index == -1, "bear recovers")
 
 	# Holding a direction must not carry it off the stage.
@@ -504,6 +507,136 @@ func _test_sky_drop() -> void:
 	script_input(0, steps)
 	run(200)
 	check(m.fighters[0].px() > 0 and m.fighters[0].grounded, "drop stays over the stage")
+
+
+func _hold(bits: int, ticks: int) -> Dictionary:
+	var d: Dictionary = {}
+	for i in range(1, ticks):
+		d[i] = bits
+	return d
+
+
+# Out, back and into the hand, hitting once each way.
+func _test_boomerang() -> void:
+	match_(Roster.TRADIE, Roster.CROCODILE)
+	run(60)
+	var a: Fighter = m.fighters[0]
+	var b: Fighter = m.fighters[1]
+	place(a, 120)
+	place(b, 440)
+	script_input(0, {2: Bits.SPECIAL, 40: Bits.SPECIAL})
+	var furthest: int = 0
+	var air: int = 0
+	for i in 150:
+		run(1)
+		if a.boomerang.live:
+			air += 1
+			furthest = maxi(furthest, a.boomerang.x >> 16)
+	check(furthest > 250 and furthest < 330, "boomerang reaches mid range (%d)" % (furthest - 120))
+	check(a.boomerang.caught == 1 and not a.boomerang.live and air < 130, "and comes back to be caught (%d ticks)" % air)
+	check(a.attacks_started == 1, "only one boomerang at a time")
+
+	match_(Roster.TRADIE, Roster.CROCODILE)
+	run(60)
+	place(a, 120)
+	a = m.fighters[0]
+	b = m.fighters[1]
+	place(a, 120)
+	place(b, 190)
+	script_input(0, {2: Bits.SPECIAL})
+	var pushed: Array[int] = []
+	var hits: int = 0
+	for i in 150:
+		run(1)
+		if b.hits_taken != hits:
+			hits = b.hits_taken
+			pushed.append(signi(b.velocity.x))
+	check(hits == 2, "hits once going out and once coming back (%d)" % hits)
+	check(pushed.size() == 2 and pushed[0] == 1 and pushed[1] == -1, "and knocks them the way it is flying")
+
+	match_(Roster.TRADIE, Roster.CROCODILE)
+	run(60)
+	a = m.fighters[0]
+	b = m.fighters[1]
+	place(a, 120)
+	place(b, 190)
+	script_input(0, {12: Bits.SPECIAL})
+	script_input(1, _hold(Bits.BLOCK, 70))
+	run(60)
+	check(b.hits_taken == 1 and b.last_hit_blocked and a.boomerang.returning_for > 0 or a.boomerang.caught == 1, "a block sends it home")
+
+	# Against the wall, and aimed up.
+	place(b, 60)
+	run(120)
+	place(a, 440)
+	script_input(0, {2: Bits.SPECIAL | Bits.RIGHT})
+	run(140)
+	check(a.boomerang.caught == 2, "turns at the wall")
+	script_input(0, {30: Bits.SPECIAL | Bits.UP})
+	run(60)
+	check(a.boomerang.live and (a.boomerang.y >> 16) < a.py() - 60, "can be thrown straight up")
+	a.apply_hit(b.stats.moves[0], 999, 20)
+	run(Fighter.KO_TICKS + 5)
+	check(not a.boomerang.live, "gone after a KO")
+
+
+# Ten attacks in a row empties the meter; it fills again once left alone.
+func _test_attack_stamina() -> void:
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	var a: Fighter = m.fighters[0]
+	place(m.fighters[1], 440)
+	place(a, 100)
+	var mash: Dictionary = {}
+	for i in range(1, 400, 2):
+		mash[i] = Bits.LIGHT
+	script_input(0, mash)
+	while a.attacks_started < 9:
+		run(1)
+	check(a.stamina == Fighter.ATTACK_COST, "one attack left after nine")
+	run(200)
+	check(a.attacks_started == 10 and a.stamina == 0, "ten attacks in a row empties it (%d, %d)" % [a.attacks_started, a.stamina])
+	check(a.tired_presses > 0, "and further presses do nothing")
+	script_input(0, {})
+	run(Fighter.REGEN_DELAY + 1)
+	var low: int = a.stamina
+	run(20)
+	check(low <= 4 and a.stamina == low + 20 * Fighter.STAMINA_REGEN, "refills once the buttons are left alone")
+	run(120)
+	check(a.stamina == Fighter.STAMINA_MAX, "all the way")
+	script_input(0, {2: Bits.LIGHT})
+	run(3)
+	check(a.attacks_started == 11, "and attacks work again")
+
+
+# Holding up or down aims light and heavy attacks on the ground.
+func _test_ground_aim() -> void:
+	for c in Roster.all().size():
+		for button in [Bits.LIGHT, Bits.HEAVY]:
+			var who: String = "%s %s" % [Roster.all()[c].display_name, Roster.all()[c].moves[0 if button == Bits.LIGHT else 1].move_name]
+			for dir in [Bits.UP, Bits.UP | Bits.RIGHT, Bits.DOWN]:
+				match_(c, Roster.WOMBAT)
+				run(60)
+				var a: Fighter = m.fighters[0]
+				place(a, 200)
+				place(m.fighters[1], 440)
+				script_input(0, {2: button | dir})
+				run(3)
+				check(a.grounded and a.move_index >= 0, "%s swings from the ground" % who)
+				check(signi(a.move_offset.y) == (1 if dir == Bits.DOWN else -1), "%s goes %s" % [who, "low" if dir == Bits.DOWN else "high"])
+				check(a.move_damage == a.current_move().damage, "%s gets no air bonus" % who)
+	# It has to matter: a foe overhead is only reached by aiming up.
+	for up in [false, true]:
+		match_(Roster.WOMBAT, Roster.WOMBAT)
+		run(60)
+		var b: Fighter = m.fighters[1]
+		place(m.fighters[0], 200)
+		script_input(0, {2: Bits.LIGHT | (Bits.UP if up else 0)})
+		run(1)
+		place(b, 200, m.fighters[0].py() - 47)
+		b.velocity.y = -90000
+		run(8)
+		check((b.hits_taken > 0) == up, "aiming up %s" % ("hits someone overhead" if up else "is needed to do it"))
 
 
 func _test_poison() -> void:
@@ -707,6 +840,7 @@ func _test_no_infinite() -> void:
 		var stuck: int = 0
 		var worst: int = 0
 		for i in 1000:
+			a.stamina = Fighter.STAMINA_MAX
 			run(1)
 			if b.is_ko():
 				break
@@ -738,6 +872,7 @@ func _test_combo_cap() -> void:
 			var hits: int = 0
 			var quiet: int = 99
 			for i in 1100:
+				a.stamina = Fighter.STAMINA_MAX   # the cap must hold on its own
 				run(1)
 				quiet += 1
 				if b.fsm.state == Fsm.State.HITSTUN:
@@ -812,7 +947,7 @@ func _bench() -> void:
 		print("BENCH %s: %.1f us/tick, %d nodes" % [mode[0], best / 3000.0, get_node_count()])
 
 
-# KO share for one pairing over many seeds, at two skill levels. Jobs 0-9.
+# KO share for one pairing over many seeds, at two skill levels. Jobs 0-14.
 func _balance(job: int) -> void:
 	var pairs: Array = []
 	for a in Roster.all().size():
@@ -824,7 +959,7 @@ func _balance(job: int) -> void:
 	for level in [Bot.Level.MEDIUM, Bot.Level.HARD]:
 		for seed in 6:
 			for swap in 2:
-				m.start_match([who[swap], who[1 - swap]] as Array[int], [level, level] as Array[int], 50000 + seed * 131 + level)
+				m.start_match([who[swap], who[1 - swap]] as Array[int], [level, level] as Array[int], 130000 + seed * 211 + level)
 				for i in 16000:
 					m.step()
 					longest = maxi(longest, maxi(m.fighters[0].combo_attacks, m.fighters[1].combo_attacks))
@@ -834,7 +969,7 @@ func _balance(job: int) -> void:
 
 
 # Two minutes per pairing, both slot orders, every matchup. Takes one job
-# index (-- --ladder 0..13) so the jobs can run side by side.
+# index (-- --ladder 0..18) so the jobs can run side by side.
 func _ladder(job: int) -> void:
 	var levels: Array = [[1, 2], [2, 3], [1, 3], [2, 0]]
 	if job < levels.size():

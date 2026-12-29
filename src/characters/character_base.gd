@@ -11,6 +11,7 @@ const Bits := preload("res://src/core/input_bits.gd")
 const Kb := preload("res://src/combat/knockback.gd")
 const Fsm := preload("res://src/combat/state_machine.gd")
 const Stats := preload("res://src/characters/fighter_stats.gd")
+const Boomerang := preload("res://src/combat/boomerang.gd")
 
 const FX_ONE: int = 65536
 const LAYER_STAGE: int = 1
@@ -27,7 +28,14 @@ const BLOCK_KB_DIVISOR: int = 5
 const BLOCK_HITSTUN_DIVISOR: int = 2
 const STAMINA_MAX: int = 180
 const STAMINA_DRAIN: int = 2
-const STAMINA_REGEN: int = 1
+const STAMINA_REGEN: int = 2
+# Attacks draw on the same meter as blocking: ten in a row empties it. It
+# refills once the attack buttons have been left alone for REGEN_DELAY.
+const ATTACK_COST: int = STAMINA_MAX / 10
+const REGEN_DELAY: int = 20
+const ATTACK_BITS: int = Bits.LIGHT | Bits.HEAVY | Bits.SPECIAL
+const HIGH_REACH: int = 10          # px extra height when aiming up from the ground
+const LOW_ANGLE: int = 15           # launch of a low attack from the ground
 const STAMINA_COST_PER_DAMAGE: int = 4
 const STAMINA_MIN_TO_BLOCK: int = 20
 const SHIELD_BREAK_LOCKOUT: int = 90
@@ -61,7 +69,7 @@ const SKY_RISE: int = 1000          # 1/100 px per tick
 const SKY_FALL: int = 1100
 const SKY_STEER: int = 320
 const SKY_HANG_MAX: int = 50
-const SKY_LAND_LAG: int = 34
+const SKY_LAND_LAG: int = 18
 const SKY_EDGE: int = 20            # keeps the drop over the stage
 const VIEW_WIDTH: int = 480
 
@@ -91,10 +99,13 @@ var hitstun: int = 0
 var invuln: int = 0
 var stamina: int = STAMINA_MAX
 var block_lockout: int = 0
+var regen_wait: int = 0             # ticks until stamina refills
 var push_x: int = 0                 # set by FightManager, px this tick
 
 var move_index: int = -1            # into stats.moves, -1 = none
+var move_aim: Vector2i = Vector2i.ZERO  # direction held, zero = plain
 var move_offset: Vector2i = Vector2i.ZERO
+var boomerang: Boomerang = Boomerang.new()
 var move_angle: int = 0
 var move_damage: int = 0
 var last_hit_frame: int = -1        # when this move last connected
@@ -107,6 +118,9 @@ var sky_since: int = 0             # frame this phase began
 var hits_taken: int = 0
 var last_hit_damage: int = 0
 var last_hit_blocked: bool = false
+var last_hit_crit: bool = false
+var last_hit_move: Resource = null
+var tired_presses: int = 0          # attacks refused for lack of stamina
 var wall_hits: int = 0
 var alt_colours: bool = false
 var attacks_started: int = 0
@@ -168,6 +182,8 @@ func _respawn() -> void:
 	invuln = RESPAWN_INVULN
 	stamina = STAMINA_MAX
 	block_lockout = 0
+	regen_wait = 0
+	boomerang.drop()
 	push_x = 0
 	air_special_used = false
 	poison = 0
@@ -210,6 +226,11 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		if poison % POISON_EVERY == 0:
 			health = maxi(1, health - 1)
 
+	if pressed & ATTACK_BITS or fsm.state == Fsm.State.ATTACK:
+		regen_wait = REGEN_DELAY
+	elif regen_wait > 0:
+		regen_wait -= 1
+
 	var move_x: int = Bits.axis_x(bits)
 	var launched: bool = is_ko() or (hitstun > 0 and fsm.state == Fsm.State.HITSTUN)
 
@@ -241,6 +262,9 @@ func tick(bits: int, pressed: int, now: int) -> void:
 			vy = fly.y
 		elif f >= move.total:
 			_settle()
+		elif move.throws and f == move.startup:
+			_throw(move)
+			vx = _walk_fx * move_x
 		elif move.drive_x != 0:
 			if f >= move.startup:
 				vx = Stats.to_fx(move.drive_x) * facing
@@ -258,7 +282,8 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		elif bits & Bits.BLOCK == 0:
 			_settle()
 	else:
-		stamina = mini(stamina + STAMINA_REGEN, STAMINA_MAX)
+		if regen_wait == 0:
+			stamina = mini(stamina + STAMINA_REGEN, STAMINA_MAX)
 		if block_lockout > 0:
 			block_lockout -= 1
 		vx = _walk_fx * move_x
@@ -290,6 +315,8 @@ func _choose_action(bits: int, pressed: int) -> void:
 	if (bits & Bits.BLOCK and grounded and block_lockout == 0
 			and stamina >= STAMINA_MIN_TO_BLOCK):
 		fsm.transition_to(Fsm.State.BLOCK, frame)
+	elif pressed & ATTACK_BITS and stamina < ATTACK_COST:
+		tired_presses += 1
 	elif pressed & Bits.SPECIAL and _can_use(Stats.SPECIAL):
 		_begin_move(Stats.SPECIAL, bits)
 	elif pressed & Bits.HEAVY and _can_use(Stats.HEAVY):
@@ -302,6 +329,8 @@ func _can_use(index: int) -> bool:
 	var move: Resource = stats.moves[index]
 	if move.ground_only and not grounded:
 		return false
+	if move.throws and boomerang.live:
+		return false
 	return not (move.once_per_air and air_special_used)
 
 
@@ -310,6 +339,7 @@ func _begin_move(index: int, bits: int) -> void:
 	move_index = index
 	last_hit_frame = -1
 	attacks_started += 1
+	stamina -= ATTACK_COST
 	if move.once_per_air:
 		air_special_used = true
 	fsm.restart(Fsm.State.ATTACK, frame)
@@ -320,14 +350,33 @@ func _begin_move(index: int, bits: int) -> void:
 	move_damage = move.damage
 	move_offset = Vector2i(move.offset_px.x * facing, move.offset_px.y)
 	move_angle = move.angle_degrees if facing > 0 else 180 - move.angle_degrees
-	if move.aimable and not grounded:
+	move_aim = Vector2i.ZERO
+	if not move.aimable:
+		return
+	var ax: int = Bits.axis_x(bits)
+	var ay: int = Bits.axis_y(bits)
+	if not grounded:
 		move_damage += AERIAL_BONUS_DAMAGE
-		var ax: int = Bits.axis_x(bits)
-		var ay: int = Bits.axis_y(bits)
-		if ax != 0 or ay != 0:
-			move_angle = aim_angle(ax, ay)
-			move_offset = aim_offset(ax, ay, move.reach_px)
+	elif ay == 0:
+		return                              # straight ahead, as designed
+	elif ay > 0:
+		ax = facing                         # the floor is in the way of straight down
+	if ax == 0 and ay == 0:
+		return
+	move_aim = Vector2i(ax, ay)
+	move_offset = aim_offset(ax, ay, move.reach_px)
+	move_angle = aim_angle(ax, ay)
+	if grounded and ay < 0:
+		move_offset.y -= HIGH_REACH
+	elif grounded:
+		# Skims along the ground instead of launching into it.
+		move_angle = LOW_ANGLE if facing > 0 else 180 - LOW_ANGLE
 
+
+func _throw(move: Resource) -> void:
+	var way: Vector2i = move_aim if move_aim != Vector2i.ZERO else Vector2i(facing, 0)
+	boomerang.throw(move, fixed_position_x + way.x * 10 * FX_ONE,
+		fixed_position_y - 6 * FX_ONE, way, move_damage, attacks_started)
 
 func _end_move() -> void:
 	move_index = -1
@@ -413,6 +462,8 @@ func hitbox_live() -> bool:
 	if sky_phase != SkyPhase.NONE:
 		return sky_phase == SkyPhase.DROP and last_hit_frame < 0
 	var move: Resource = stats.moves[move_index]
+	if move.throws:
+		return false                        # the boomerang does the hitting
 	var f: int = state_frame()
 	if f < move.startup or f >= move.active_end:
 		return false
@@ -483,6 +534,8 @@ func apply_hit(move: Resource, damage: int, angle: int, attack_id: int = 0) -> v
 	hits_taken += 1
 	last_hit_damage = damage
 	last_hit_blocked = blocked
+	last_hit_move = move
+	last_hit_crit = false               # FightManager says otherwise
 
 
 # Fingerprint of everything the sim depends on. Equal hashes on two runs
@@ -491,4 +544,4 @@ func state_hash() -> int:
 	return hash([fixed_position_x, fixed_position_y, velocity.x, velocity.y,
 		fsm.state, fsm.entered_on_frame, health, falls, combo_attacks, combo_hits, combo_quiet, combo_last_attack, facing, jumps_used,
 		hitstun, invuln, stamina, block_lockout, move_index, last_hit_frame,
-		poison, sky_phase, sky_since])
+		poison, sky_phase, sky_since, regen_wait, boomerang.state()])

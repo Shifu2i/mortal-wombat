@@ -26,8 +26,8 @@ Nobody can be launched out.
 
 These are the defaults, set in `project.godot`. Players can change all of
 them except Esc, Back and F3 on the Controls page.
-In the air, light and heavy attacks aim
-in 8 directions and deal +5 damage.
+Light and heavy attacks aim: 8 directions in the air, with +5 damage, and
+high, diagonal or low on the ground.
 
 ## Fighters
 
@@ -40,10 +40,16 @@ Numbers live in `src/characters/roster.gd` and are first-pass placeholders.
 | Saltie   | Slow, heavy | Snap    | Tail Sweep | Death Roll: ground charge that hits several times |
 | Drop Bear | Ambusher   | Claw Swipe | Fang Lunge | Sky Drop: climb out of sight, steer, fall on them |
 | Platypus | Hit and run | Bill Jab | Tail Slap  | Venom Spur: lunging kick that poisons |
+| Tradie   | Keeps range | Elbow   | Steel Cap  | Boomerang: hits going out and again coming back |
 
 **Sky Drop.** Untouchable while climbing and hanging. Steer with left and
 right, press special again to let go early. A red marker shows where it will
-land, and landing leaves the bear open for about half a second.
+land, and landing leaves the bear open for about a third of a second.
+
+**Boomerang.** The one projectile. Aims in 8 directions, slows to a stop at
+about 170 px, then chases its owner home. It can hit once each way, turns
+early at a wall or when blocked, and there is only one: no second throw until
+it is caught.
 
 **Poison.** 1 health every 0.4 seconds for 4.8 seconds. Refreshes rather
 than stacking, does nothing if the spur is blocked, and stops at 1 health,
@@ -87,6 +93,7 @@ hitting the floor and wall slams have their own. Heavier animals sound deeper.
 | Billabong    | Saltie    |
 | Gum Forest   | Drop Bear |
 | Fern Creek   | Platypus  |
+| Worksite     | Tradie    |
 
 Fights default to the rival's home; "Place" overrides
 it. Scenery only, the arena is identical everywhere.
@@ -105,9 +112,16 @@ counts once. Within a combo each extra hit also stuns for 30% less.
 
 ## Balance
 
-Bots of equal skill, five fighters, about 400 KOs per pairing: every pairing
-falls between 48% and 52%. Re-measure with `-- --balance N` after touching
+Bots of equal skill, six fighters, about 380 KOs per pairing: every pairing
+falls between 47% and 53%. Re-measure with `-- --balance N` after touching
 `roster.gd`.
+
+## Stamina
+
+One meter for attacking and blocking. Every attack costs a tenth of it, so ten
+in a row empties it and further presses do nothing. It starts refilling a
+third of a second after the attack buttons are last pressed and takes 1.5
+seconds to fill. Pressing attack, even with nothing left, restarts that wait.
 
 ## Block
 

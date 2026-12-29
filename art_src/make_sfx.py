@@ -170,3 +170,16 @@ save("jump", mix((whoosh(0.16, 350, 1000, peak=0.25), 1.0, 0), (crack(0.05, 500,
 save("land", mix((thump(125, 58, 0.14, 26), 1.0, 0), (crumble(0.12, 6, 400, 1500), 0.5, 0)), 0.5)
 save("body_fall", mix((thump(110, 42, 0.3, 13), 1.0, 0), (crack(0.1, 380, 38), 0.7, 0), (thump(90, 45, 0.18, 20), 0.5, 0.13), (crumble(0.25, 9, 350, 1300), 0.4, 0.02)), 0.8)
 save("wall", mix((thump(145, 46, 0.36, 10), 1.0, 0), (ring([190, 283, 415], 15, 0.3), 0.55, 0), (crumble(0.3, 11, 500, 1900), 0.55, 0.03)), 0.92)
+
+# --- added later: at the end, so the random numbers above stay the same ---
+# Elbow: a short rush of sleeve; bone on bone.
+save("elbow_miss", whoosh(0.13, 500, 1500, 700, q=1.6, peak=0.35), 0.45)
+save("elbow_hit", mix((thump(230, 80, 0.17, 20), 1.0, 0), (crack(0.04, 1700, 95), 0.9, 0), (ring([620, 940], 60, 0.08), 0.35, 0)), 0.85)
+# Boomerang: whup-whup-whup; a wooden knock; and a slap back into the hand.
+t = t_(1.1)
+whup = band(noise(1.1), 620 + 420 * np.sin(TAU * 8.5 * t), 2.6) * (0.5 + 0.5 * np.sin(TAU * 8.5 * t)) ** 2
+save("boomerang_miss", whup * hump(1.1, 0.12, 0.8), 0.5)
+save("boomerang_hit", mix((ring([540, 880, 1450], 34, 0.16), 1.0, 0), (crack(0.03, 2400, 130), 0.8, 0), (thump(200, 85, 0.14, 24), 0.7, 0)), 0.85)
+save("catch", mix((crack(0.04, 1100, 95), 1.0, 0), (ring([700, 1120], 70, 0.08), 0.5, 0)), 0.45)
+# Pressing attack with nothing left in the tank.
+save("tired", mix((whoosh(0.22, 900, 420, q=1.2, peak=0.25), 1.0, 0)), 0.32)

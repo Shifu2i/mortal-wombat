@@ -362,8 +362,93 @@ def fern_creek():
     s.save("fern_creek")
 
 
+def worksite():
+    """A house going up on the edge of town, at smoko."""
+    s = Scene(52)
+    s.sky([(0, (74, 146, 200)), (.55, (150, 200, 218)), (.85, (240, 226, 190)), (1, (248, 214, 164))])
+    for x, y, w in ((40, 50, 70), (66, 42, 50), (330, 66, 90), (366, 56, 54), (210, 34, 60)):
+        s.soft(lambda g: g.ellipse([x, y, x + w, y + w * .22], fill=(255, 255, 250, 150)))
+    s.ridge(184, 14, 4, (138, 176, 168))
+    # Rooftops of the finished houses.
+    for _ in range(16):
+        x, w, h = s.r.uniform(-10, W), s.r.uniform(26, 44), s.r.uniform(10, 15)
+        c = s.r.choice([(166, 92, 76), (110, 116, 128), (150, 112, 88), (92, 104, 112)])
+        s.d.rectangle([x + 3, 196, x + w - 3, 216], fill=s.r.choice([(220, 206, 178), (206, 184, 158), (190, 196, 190)]))
+        s.d.polygon([(x - 2, 197), (x + w * .28, 197 - h), (x + w * .72, 197 - h), (x + w + 2, 197)], fill=c)
+        s.d.line([(x + w * .28, 197 - h), (x + w * .72, 197 - h)], fill=mix(c, (255, 255, 255), .3))
+    s.ridge(212, 6, 4, (150, 158, 96), (178, 182, 112), rough=2)
+
+    # Crane.
+    yel, yel_d = (246, 184, 40), (182, 120, 26)
+    for y in range(26, 222, 10):
+        s.d.line([(428, y), (440, y + 10)], fill=yel_d)
+        s.d.line([(440, y), (428, y + 10)], fill=yel_d)
+    s.d.rectangle([426, 26, 429, 226], fill=yel); s.d.rectangle([439, 26, 442, 226], fill=yel_d)
+    s.d.line([(262, 40), (500, 40)], fill=yel, width=3); s.d.line([(262, 50), (500, 50)], fill=yel_d, width=2)
+    for x in range(264, 500, 10):
+        s.d.line([(x, 50), (x + 5, 41), (x + 10, 50)], fill=yel_d)
+    s.d.polygon([(434, 14), (426, 40), (442, 40)], fill=yel_d)
+    s.d.line([(434, 15), (270, 40)], fill=(90, 80, 80)); s.d.line([(434, 15), (494, 40)], fill=(90, 80, 80))
+    s.d.rectangle([478, 50, 498, 66], fill=(120, 118, 124)); s.d.rectangle([442, 44, 456, 60], fill=(226, 232, 236))
+    s.d.line([(300, 51), (300, 92)], fill=(70, 64, 70))
+    s.d.rectangle([282, 92, 318, 97], fill=(176, 122, 72)); s.d.rectangle([284, 98, 316, 102], fill=(148, 98, 56))
+    s.d.line([(283, 92), (300, 84), (317, 92)], fill=(70, 64, 70))
+
+    # Timber frame, half clad.
+    pine, pine_d = (226, 178, 112), (166, 118, 70)
+    s.d.rectangle([92, 222, 278, 230], fill=(176, 174, 168))
+    for x in range(96, 276, 15):
+        s.d.rectangle([x, 148, x + 3, 222], fill=pine); s.d.line([(x + 3, 148), (x + 3, 222)], fill=pine_d)
+    for y in (146, 184, 218):
+        s.d.rectangle([94, y, 277, y + 4], fill=pine); s.d.line([(94, y + 4), (277, y + 4)], fill=pine_d)
+    for x in range(96, 276, 30):
+        s.d.line([(x, 146), (185, 104)] if x < 185 else [(x + 2, 146), (185, 104)], fill=pine_d, width=2)
+    s.d.line([(86, 150), (185, 102), (284, 150)], fill=pine, width=4)
+    s.d.rectangle([96, 150, 140, 220], fill=(188, 96, 70))
+    for r, y in enumerate(range(150, 220, 5)):
+        s.d.line([(96, y), (140, y)], fill=(214, 160, 130))
+        for x in range(96 + (r % 2) * 5, 140, 10):
+            s.d.line([(x, y), (x, y + 5)], fill=(214, 160, 130))
+    # Scaffolding.
+    pole, pole_d = (150, 158, 170), (102, 110, 124)
+    for x in (246, 274, 302, 330):
+        s.d.rectangle([x, 112, x + 2, 230], fill=pole); s.d.line([(x + 2, 112), (x + 2, 230)], fill=pole_d)
+    for y in (126, 162, 198):
+        s.d.rectangle([240, y, 338, y + 3], fill=(196, 148, 92)); s.d.line([(240, y + 4), (338, y + 4)], fill=pole_d)
+        s.d.line([(246, y - 12), (332, y - 12)], fill=pole)
+    for x in (246, 302):
+        s.d.line([(x, 230), (x + 28, 200)], fill=pole_d); s.d.line([(x + 28, 196), (x, 166)], fill=pole_d)
+
+    # Portaloo, and a ute with the tools in the back.
+    s.d.rectangle([22, 176, 50, 230], fill=(54, 128, 172)); s.d.rectangle([44, 176, 50, 230], fill=(38, 96, 136))
+    s.d.rectangle([19, 171, 53, 177], fill=(226, 232, 236)); s.d.rectangle([26, 184, 41, 228], outline=(38, 96, 136))
+    s.d.rectangle([31, 188, 36, 193], fill=(226, 232, 236))
+    white, shade = (238, 240, 238), (178, 184, 190)
+    s.d.polygon([(362, 208), (404, 208), (412, 188), (438, 188), (450, 207), (478, 210), (482, 226), (360, 226)], fill=white)
+    s.d.rectangle([360, 218, 482, 226], fill=shade)
+    s.d.polygon([(410, 206), (415, 192), (424, 192), (424, 206)], fill=(74, 104, 126)); s.d.polygon([(428, 206), (428, 192), (437, 192), (445, 206)], fill=(92, 126, 148))
+    s.d.rectangle([364, 198, 402, 208], fill=(196, 62, 48)); s.d.line([(364, 202), (402, 202)], fill=(142, 40, 36))
+    s.d.line([(358, 196), (408, 184)], fill=pine, width=2)
+    for x in (384, 458):
+        s.d.ellipse([x - 10, 215, x + 10, 235], fill=(42, 40, 46)); s.d.ellipse([x - 4, 221, x + 4, 229], fill=shade)
+    s.d.rectangle([477, 212, 482, 216], fill=(255, 214, 110))
+    # Cones, and an esky.
+    for x in (70, 344, 500):
+        s.d.polygon([(x - 5, 230), (x - 1, 214), (x + 1, 214), (x + 5, 230)], fill=(250, 110, 34))
+        s.d.line([(x - 3, 222), (x + 3, 222)], fill=white, width=3); s.d.rectangle([x - 8, 229, x + 8, 231], fill=(206, 82, 28))
+    s.d.rectangle([150, 220, 170, 230], fill=(206, 52, 48)); s.d.rectangle([149, 216, 171, 220], fill=white)
+
+    s.ground((176, 134, 92), (92, 64, 50), (204, 164, 112), (146, 106, 72), [(150, 156, 82), (182, 178, 100), (128, 134, 72)], (138, 102, 70), tuft_h=(2, 5), gap=(16, 44))
+    # Tyre tracks.
+    for y in (250, 266):
+        for x in range(0, W, 7):
+            s.d.line([(x, y + round(2 * math.sin(x * .02))), (x + 4, y + 4 + round(2 * math.sin(x * .02)))], fill=(140, 102, 70))
+    s.save("worksite")
+
+
 if __name__ == "__main__":
     outback()
     billabong()
     gum_forest()
     fern_creek()
+    worksite()

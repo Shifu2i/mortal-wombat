@@ -10,16 +10,17 @@ const Habitat := preload("res://src/visual/habitat.gd")
 const DropBearRig := preload("res://src/visual/drop_bear_rig.gd")
 const PlatypusRig := preload("res://src/visual/platypus_rig.gd")
 const TradieRig := preload("res://src/visual/tradie_rig.gd")
+const DougRig := preload("res://src/visual/doug_rig.gd")
 const CrocodileRig := preload("res://src/visual/crocodile_rig.gd")
 
-enum { WOMBAT, KANGAROO, CROCODILE, DROP_BEAR, PLATYPUS, TRADIE }
+enum { WOMBAT, KANGAROO, CROCODILE, DROP_BEAR, PLATYPUS, TRADIE, DOUG }
 
 static var _all: Array[Resource] = []
 
 
 static func all() -> Array[Resource]:
 	if _all.is_empty():
-		_all = [_wombat(), _kangaroo(), _crocodile(), _drop_bear(), _platypus(), _tradie()]
+		_all = [_wombat(), _kangaroo(), _crocodile(), _drop_bear(), _platypus(), _tradie(), _doug()]
 	return _all
 
 
@@ -49,7 +50,7 @@ static func _wombat() -> Resource:
 # Fast and floaty, but light, so everything sends it flying.
 static func _kangaroo() -> Resource:
 	return Stats.make({
-		"display_name": "Kangaroo", "max_health": 184, "rig": KangarooRig,
+		"display_name": "Kangaroo", "max_health": 187, "rig": KangarooRig,
 		"home": Habitat.Place.OUTBACK,
 		"blurb": "Fast and floaty. Easy to launch.",
 		"half_w": 10, "half_h": 22, "weight_pct": 86,
@@ -109,7 +110,7 @@ static func _crocodile() -> Resource:
 # Ambusher. Vanishes upward, then lands on you. Slow on foot.
 static func _drop_bear() -> Resource:
 	return Stats.make({
-		"display_name": "Drop Bear", "max_health": 166, "rig": DropBearRig,
+		"display_name": "Drop Bear", "max_health": 160, "rig": DropBearRig,
 		"home": Habitat.Place.GUM_FOREST,
 		"blurb": "Ambusher. Drops on you from above.",
 		"half_w": 12, "half_h": 19, "weight_pct": 106,
@@ -139,7 +140,7 @@ static func _drop_bear() -> Resource:
 # Hit and run. Weak blows, but the venom keeps working after it leaves.
 static func _platypus() -> Resource:
 	return Stats.make({
-		"display_name": "Platypus", "max_health": 184, "rig": PlatypusRig,
+		"display_name": "Platypus", "max_health": 186, "rig": PlatypusRig,
 		"home": Habitat.Place.FERN_CREEK,
 		"blurb": "Hit and run. Poison keeps hurting you.",
 		"half_w": 14, "half_h": 15, "weight_pct": 90,
@@ -191,5 +192,35 @@ static func _tradie() -> Resource:
 				"damage": 6, "base_knockback": 30, "knockback_scale_pct": 70,
 				"angle_degrees": 35, "throws": true,
 				"ai_range": Vector2i(55, 210)},
+		],
+	})
+
+
+# Gets in your face. Being discombobulated swaps your left and right.
+static func _doug() -> Resource:
+	return Stats.make({
+		"display_name": "Doug", "max_health": 184, "rig": DougRig,
+		"home": Habitat.Place.LOUNGE_ROOM,
+		"blurb": "All grin and hair. Scrambles your brain.",
+		"half_w": 12, "half_h": 22, "weight_pct": 104,
+		"walk": 208, "jump": 420, "double_jump": 360, "gravity": 21, "max_fall": 510,
+		"moves": [
+			{"move_name": "Bite", "anim": &"bite",
+				"startup": 3, "active_end": 6, "total": 12,
+				"damage": 8, "base_knockback": 29,
+				"size_px": Vector2i(20, 16), "offset_px": Vector2i(15, -12),
+				"reach_px": 17},
+			{"move_name": "Hair Whip", "anim": &"whip",
+				"startup": 7, "active_end": 12, "total": 24,
+				"damage": 12, "base_knockback": 42, "knockback_scale_pct": 125,
+				"angle_degrees": 40, "size_px": Vector2i(32, 18),
+				"offset_px": Vector2i(21, -12), "reach_px": 23},
+			{"move_name": "Discombobulate", "anim": &"clap",
+				"startup": 9, "active_end": 15, "total": 28,
+				"damage": 11, "base_knockback": 26, "knockback_scale_pct": 60,
+				"angle_degrees": 30, "size_px": Vector2i(26, 24),
+				"offset_px": Vector2i(16, -12),
+				"aimable": false, "drive_x": 230, "dizzy": 90,
+				"ai_range": Vector2i(30, 72)},
 		],
 	})

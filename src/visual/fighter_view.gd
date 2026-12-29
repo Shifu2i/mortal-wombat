@@ -68,6 +68,8 @@ func _process(delta: float) -> void:
 
 # Marks where a sky drop will land, so it can be dodged.
 func _draw() -> void:
+	if _fighter.dizzy > 0:
+		_draw_stars()
 	var phase: int = _fighter.sky_phase
 	if phase != Fighter.SkyPhase.HANG and phase != Fighter.SkyPhase.DROP:
 		return
@@ -78,3 +80,19 @@ func _draw() -> void:
 	draw_arc(Vector2.ZERO, 21.0 + 3.0 * pulse, 0.0, TAU, 24, Color(1.0, 0.35, 0.25, 0.95), 2.5)
 	draw_set_transform(at + Vector2(0, -14.0 - 3.0 * pulse))
 	draw_colored_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(5, 0), Vector2(0, 7)]), Color(1.0, 0.4, 0.3))
+
+
+# Seeing stars: left and right are swapped while these circle.
+func _draw_stars() -> void:
+	var t: float = Time.get_ticks_msec() * 0.006
+	for i in 4:
+		var a: float = t + TAU * i / 4.0
+		var at: Vector2 = Vector2(cos(a) * 15.0, -_fighter.stats.half_h - 7.0 + sin(a) * 4.0)
+		var star: PackedVector2Array = PackedVector2Array()
+		for k in 10:
+			var r: float = (4.0 if k % 2 == 0 else 1.7) * (1.0 + 0.2 * sin(a))
+			star.append(at + Vector2(0, -r).rotated(TAU * k / 10.0 + t * 0.5))
+		var ring: PackedVector2Array = star.duplicate()
+		ring.append(star[0])
+		draw_polyline(ring, Color(0.11, 0.07, 0.07), 2.0)
+		draw_colored_polygon(star, Color(1.0, 0.88, 0.3))

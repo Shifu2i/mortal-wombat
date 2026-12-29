@@ -34,6 +34,9 @@ you complete them.
 
 - [ ] Play each fighter against Easy, Medium and Hard. Bots measure
       balance against bots, not whether it is fun or fair for a person.
+- [ ] Try parrying a person. 4 frames is tight; the numbers are `PARRY_*` in
+      `character_base.gd`. Check that queued presses (`QUEUE_*`) feel helpful
+      rather than sluggish.
 - [ ] Play with the new stamina rule. Ten attacks to empty, a third of a
       second before it refills (`REGEN_DELAY`), 1.5 seconds to fill.
 - [ ] Judge the balance with people. Bots are within 47-53% in every pairing

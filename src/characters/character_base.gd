@@ -34,10 +34,24 @@ const STAMINA_REGEN: int = 2
 const ATTACK_COST: int = STAMINA_MAX / 10
 const REGEN_DELAY: int = 20
 const ATTACK_BITS: int = Bits.LIGHT | Bits.HEAVY | Bits.SPECIAL
+# Presses made while busy wait their turn instead of being lost. Capped, or
+# a burst of mashing would play itself out long after the player stopped.
+const ACTION_BITS: int = ATTACK_BITS | Bits.JUMP | Bits.BLOCK
+const QUEUE_MAX: int = 3
+const QUEUE_LIFE: int = 60          # ticks before a waiting press goes stale
+const LANDING_GRACE: int = 10       # ticks a ground-only press waits for the ground
+const TAP_BLOCK: int = 8            # shortest a block from the queue lasts
 const HIGH_REACH: int = 10          # px extra height when aiming up from the ground
 const LOW_ANGLE: int = 15           # launch of a low attack from the ground
 const STAMINA_COST_PER_DAMAGE: int = 4
 const STAMINA_MIN_TO_BLOCK: int = 20
+# Parry: a hit landing this soon after the block goes up does nothing, and
+# the attacker is shoved off instead. Only a block raised after a pause
+# counts, so tapping block over and over is no substitute for timing.
+const PARRY_WINDOW: int = 4
+const PARRY_REST: int = 20
+const PARRY_STUN: int = 3
+const PARRY_PUSH: int = 900         # 1/100 px per tick, for the stun
 const SHIELD_BREAK_LOCKOUT: int = 90
 
 # Poison: 1 health every POISON_EVERY ticks. Refreshes, never stacks, and
@@ -99,6 +113,9 @@ var hitstun: int = 0
 var invuln: int = 0
 var stamina: int = STAMINA_MAX
 var block_lockout: int = 0
+var queued: PackedInt32Array = PackedInt32Array()     # waiting presses, with the direction held
+var queued_at: PackedInt32Array = PackedInt32Array()  # frame of each
+var block_until: int = 0            # a tapped block holds until this frame
 var regen_wait: int = 0             # ticks until stamina refills
 var push_x: int = 0                 # set by FightManager, px this tick
 
@@ -111,6 +128,10 @@ var move_damage: int = 0
 var last_hit_frame: int = -1        # when this move last connected
 var air_special_used: bool = false
 var poison: int = 0
+var dizzy: int = 0                  # ticks with left and right swapped
+var parry_until: int = 0            # frame the parry window shuts
+var shoved: bool = false            # stunned by a parry, not by a hit
+var blocked_at: int = -1000         # last frame spent blocking
 var sky_phase: int = SkyPhase.NONE
 var sky_since: int = 0             # frame this phase began
 
@@ -120,6 +141,7 @@ var last_hit_damage: int = 0
 var last_hit_blocked: bool = false
 var last_hit_crit: bool = false
 var last_hit_move: Resource = null
+var parries: int = 0
 var tired_presses: int = 0          # attacks refused for lack of stamina
 var wall_hits: int = 0
 var alt_colours: bool = false
@@ -182,11 +204,18 @@ func _respawn() -> void:
 	invuln = RESPAWN_INVULN
 	stamina = STAMINA_MAX
 	block_lockout = 0
+	queued.clear()
+	queued_at.clear()
+	block_until = 0
 	regen_wait = 0
 	boomerang.drop()
 	push_x = 0
 	air_special_used = false
 	poison = 0
+	dizzy = 0
+	parry_until = 0
+	shoved = false
+	blocked_at = -1000
 	_end_move()
 	fsm.restart(Fsm.State.FALL, frame)
 
@@ -221,11 +250,18 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		air_special_used = false
 	if invuln > 0:
 		invuln -= 1
+	if dizzy > 0:
+		dizzy -= 1
+		bits = Bits.swap_sides(bits)
+		pressed = Bits.swap_sides(pressed)
 	if poison > 0:
 		poison -= 1
 		if poison % POISON_EVERY == 0:
 			health = maxi(1, health - 1)
 
+	# Sky drop reads its own presses, to let go.
+	if pressed & ACTION_BITS and sky_phase == SkyPhase.NONE and not is_ko():
+		_queue_press((pressed & ACTION_BITS) | (bits & ~ACTION_BITS))
 	if pressed & ATTACK_BITS or fsm.state == Fsm.State.ATTACK:
 		regen_wait = REGEN_DELAY
 	elif regen_wait > 0:
@@ -234,7 +270,8 @@ func tick(bits: int, pressed: int, now: int) -> void:
 	var move_x: int = Bits.axis_x(bits)
 	var launched: bool = is_ko() or (hitstun > 0 and fsm.state == Fsm.State.HITSTUN)
 
-	if fsm.state == Fsm.State.HITSTUN:
+	# A parry is not part of anyone's combo, so it must not keep one going.
+	if fsm.state == Fsm.State.HITSTUN and not shoved:
 		combo_quiet = 0
 	else:
 		combo_quiet += 1
@@ -253,6 +290,10 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		hitstun -= 1
 		if hitstun == 0 and fsm.state != Fsm.State.BLOCK:
 			_settle()
+	elif in_recovery() and bits & Bits.BLOCK and _can_block():
+		# Blocking never waits for a swing to finish.
+		_raise_block()
+		vx = 0
 	elif fsm.state == Fsm.State.ATTACK:
 		var move: Resource = current_move()
 		var f: int = state_frame()
@@ -276,10 +317,11 @@ func tick(bits: int, pressed: int, now: int) -> void:
 			vx = _walk_fx * move_x
 	elif fsm.state == Fsm.State.BLOCK:
 		vx = 0
+		blocked_at = frame
 		stamina -= STAMINA_DRAIN
 		if stamina <= 0:
 			_break_shield()
-		elif bits & Bits.BLOCK == 0:
+		elif bits & Bits.BLOCK == 0 and frame >= block_until:
 			_settle()
 	else:
 		if regen_wait == 0:
@@ -289,11 +331,15 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		vx = _walk_fx * move_x
 		if move_x != 0:
 			facing = move_x
-		if pressed & Bits.JUMP and jumps_used < MAX_JUMPS:
+		# Held block comes first; whatever is queued waits behind it.
+		var act: int = 0 if bits & Bits.BLOCK and _can_block() else _next_press()
+		if act & ATTACK_BITS and Bits.axis_x(act) != 0:
+			facing = Bits.axis_x(act)
+		if act & Bits.JUMP and jumps_used < MAX_JUMPS:
 			vy = -(_jump_fx if jumps_used == 0 else _double_jump_fx)
 			jumps_used += 1
 			grounded = false
-		_choose_action(bits, pressed)
+		_choose_action(bits, act)
 		if fsm.state == Fsm.State.BLOCK:
 			vx = 0
 		elif fsm.state != Fsm.State.ATTACK:
@@ -310,19 +356,90 @@ func tick(bits: int, pressed: int, now: int) -> void:
 		wall_hits += 1
 
 
-# Priority: block > special > heavy > light.
+func _queue_press(press: int) -> void:
+	if queued.size() == QUEUE_MAX:
+		queued.remove_at(0)
+		queued_at.remove_at(0)
+	queued.append(press)
+	queued_at.append(frame)
+
+
+# The oldest press still worth acting on, or 0. When nothing was waiting
+# this is simply whatever was pressed this tick.
+func _next_press() -> int:
+	while not queued.is_empty():
+		var press: int = queued[0]
+		var age: int = frame - queued_at[0]
+		if age <= LANDING_GRACE and _needs_ground(press):
+			return 0
+		queued.remove_at(0)
+		queued_at.remove_at(0)
+		if age <= QUEUE_LIFE:
+			return press
+	return 0
+
+
+# Pressed just before touching down: hold on to it until we have.
+func _needs_ground(press: int) -> bool:
+	if grounded:
+		return false
+	if press & Bits.JUMP:
+		return jumps_used >= MAX_JUMPS
+	return press & Bits.BLOCK != 0 or (press & Bits.SPECIAL != 0 and stats.moves[Stats.SPECIAL].ground_only)
+
+
+# Priority: block > special > heavy > light. bits is what is held now,
+# pressed the press being acted on, which may have been queued.
 func _choose_action(bits: int, pressed: int) -> void:
-	if (bits & Bits.BLOCK and grounded and block_lockout == 0
-			and stamina >= STAMINA_MIN_TO_BLOCK):
-		fsm.transition_to(Fsm.State.BLOCK, frame)
+	if (bits | pressed) & Bits.BLOCK and _can_block():
+		if bits & Bits.BLOCK == 0:
+			block_until = frame + TAP_BLOCK
+		_raise_block()
 	elif pressed & ATTACK_BITS and stamina < ATTACK_COST:
 		tired_presses += 1
 	elif pressed & Bits.SPECIAL and _can_use(Stats.SPECIAL):
-		_begin_move(Stats.SPECIAL, bits)
+		_begin_move(Stats.SPECIAL, pressed)
 	elif pressed & Bits.HEAVY and _can_use(Stats.HEAVY):
-		_begin_move(Stats.HEAVY, bits)
+		_begin_move(Stats.HEAVY, pressed)
 	elif pressed & Bits.LIGHT and _can_use(Stats.LIGHT):
-		_begin_move(Stats.LIGHT, bits)
+		_begin_move(Stats.LIGHT, pressed)
+
+
+func _can_block() -> bool:
+	return grounded and block_lockout == 0 and stamina >= STAMINA_MIN_TO_BLOCK
+
+
+func _raise_block() -> void:
+	# The press that asked for this is dealt with.
+	for i in range(queued.size() - 1, -1, -1):
+		if queued[i] & Bits.BLOCK:
+			queued.remove_at(i)
+			queued_at.remove_at(i)
+	_end_move()
+	fsm.transition_to(Fsm.State.BLOCK, frame)
+	if frame - blocked_at > PARRY_REST:
+		parry_until = frame + PARRY_WINDOW
+	blocked_at = frame
+
+
+# The tail end of an attack, once it can no longer hit.
+func in_recovery() -> bool:
+	return (fsm.state == Fsm.State.ATTACK and sky_phase == SkyPhase.NONE
+		and state_frame() >= current_move().active_end)
+
+
+func can_parry() -> bool:
+	return fsm.state == Fsm.State.BLOCK and frame < parry_until
+
+
+# Our attack was parried: shoved away (way is -1 or 1) and briefly stunned.
+func be_parried(way: int) -> void:
+	_end_move()
+	hitstun = PARRY_STUN
+	shoved = true
+	fsm.restart(Fsm.State.HITSTUN, frame)
+	velocity.x = Stats.to_fx(PARRY_PUSH) * way
+	velocity.y = mini(velocity.y, 0)
 
 
 func _can_use(index: int) -> bool:
@@ -491,7 +608,7 @@ func _end_combo() -> void:
 func apply_hit(move: Resource, damage: int, angle: int, attack_id: int = 0) -> void:
 	var blocked: bool = fsm.state == Fsm.State.BLOCK
 	if blocked:
-		damage = maxi(1, damage / BLOCK_DAMAGE_DIVISOR)
+		damage = 0 if move.throws else maxi(1, damage / BLOCK_DAMAGE_DIVISOR)
 	health = maxi(0, health - damage)
 
 	var milli: int = Kb.launch_milli(hurt_pct(), move.damage,
@@ -519,11 +636,16 @@ func apply_hit(move: Resource, damage: int, angle: int, attack_id: int = 0) -> v
 		fsm.restart(Fsm.State.HITSTUN, frame)
 		if move.poison > 0:
 			poison = move.poison
+		if move.dizzy > 0:
+			dizzy = move.dizzy
 
 	if health == 0:
 		_end_move()
 		hitstun = 0
 		poison = 0
+		dizzy = 0
+		queued.clear()
+		queued_at.clear()
 		falls += 1
 		fsm.restart(Fsm.State.KO, frame)
 
@@ -531,6 +653,7 @@ func apply_hit(move: Resource, damage: int, angle: int, attack_id: int = 0) -> v
 	velocity.x = SGFixed.mul(SGFixed.cos(radians), speed)
 	velocity.y = -SGFixed.mul(SGFixed.sin(radians), speed)
 
+	shoved = false
 	hits_taken += 1
 	last_hit_damage = damage
 	last_hit_blocked = blocked
@@ -544,4 +667,4 @@ func state_hash() -> int:
 	return hash([fixed_position_x, fixed_position_y, velocity.x, velocity.y,
 		fsm.state, fsm.entered_on_frame, health, falls, combo_attacks, combo_hits, combo_quiet, combo_last_attack, facing, jumps_used,
 		hitstun, invuln, stamina, block_lockout, move_index, last_hit_frame,
-		poison, sky_phase, sky_since, regen_wait, boomerang.state()])
+		poison, sky_phase, sky_since, regen_wait, queued, queued_at, block_until, dizzy, parry_until, shoved, blocked_at, boomerang.state()])

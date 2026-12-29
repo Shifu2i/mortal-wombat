@@ -6,9 +6,9 @@ extends Sprite2D
 
 const Settings := preload("res://src/ui/settings.gd")
 
-enum Place { HIGH_COUNTRY, OUTBACK, BILLABONG, GUM_FOREST, FERN_CREEK, WORKSITE }
+enum Place { HIGH_COUNTRY, OUTBACK, BILLABONG, GUM_FOREST, FERN_CREEK, WORKSITE, LOUNGE_ROOM }
 const NAMES: PackedStringArray = [
-	"High Country", "Outback", "Billabong", "Gum Forest", "Fern Creek", "Worksite"]
+	"High Country", "Outback", "Billabong", "Gum Forest", "Fern Creek", "Worksite", "Lounge Room"]
 
 const PICTURES: Array[Texture2D] = [
 	preload("res://assets/stage/high_country.png"),
@@ -16,7 +16,8 @@ const PICTURES: Array[Texture2D] = [
 	preload("res://assets/stage/billabong.png"),
 	preload("res://assets/stage/gum_forest.png"),
 	preload("res://assets/stage/fern_creek.png"),
-	preload("res://assets/stage/worksite.png")]
+	preload("res://assets/stage/worksite.png"),
+	preload("res://assets/stage/lounge_room.png")]
 
 # Air effects wrap inside this box, in picture coordinates.
 const AIR: Vector2 = Vector2(520, 232)
@@ -104,3 +105,12 @@ func _draw() -> void:
 					var k: float = fposmod(_t * 2.6 + i * 0.37, 1.0)
 					var p: Vector2 = Vector2(322, 158) + Vector2(k * (10.0 + i * 2.6), k * k * 34.0 - k * (i % 4) * 4.0)
 					draw_line(p, p + Vector2(-2, -1), Color(1.0, 0.85, 0.4, 1.0 - k), 1.0)
+		Place.LOUNGE_ROOM:
+			# Dust in the lamplight, and the fairy lights twinkling.
+			for i in 18:
+				var p: Vector2 = Vector2(330, 90) + _wrap(_spot(i) + Vector2(sin(_t * 0.5 + i) * 10.0, _t * -3.0)) * Vector2(0.36, 0.5)
+				draw_rect(Rect2(p, Vector2.ONE), Color(1.0, 0.9, 0.6, 0.25 + 0.25 * sin(_t * 1.6 + i)))
+			for i in 31:
+				var x: float = 6.0 + i * 17.0
+				var glow: float = maxf(0.0, sin(_t * 2.2 + i * 1.7))
+				draw_circle(Vector2(x + 0.5, 32.5 + roundf(7.0 * absf(sin(x * 0.03)))), 5.0, Color(1.0, 0.9, 0.6, 0.28 * glow))

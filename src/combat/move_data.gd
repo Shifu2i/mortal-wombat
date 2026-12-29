@@ -34,6 +34,9 @@ extends Resource
 # Ticks of poison inflicted by an unblocked hit.
 @export var poison: int = 0
 
+# Ticks of dizziness (left and right swapped) from an unblocked hit.
+@export var dizzy: int = 0
+
 # Sky drop: climb out of view, steer, then fall on someone. Runs on its
 # own phases (see character_base), so active_end and total only bound it.
 @export var sky_drop: bool = false

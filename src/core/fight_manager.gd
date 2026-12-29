@@ -159,7 +159,7 @@ func _land(attacker: Fighter, move: Resource, victim: Fighter) -> void:
 		# Bursts outward from the landing point, whichever way they faced.
 		var away: bool = victim.fixed_position_x >= attacker.fixed_position_x
 		angle = move.angle_degrees if away else 180 - move.angle_degrees
-	_hurt(victim, move, attacker.move_damage, angle, attacker.attacks_started)
+	_hurt(attacker, victim, move, attacker.move_damage, angle, attacker.attacks_started)
 
 
 static func _boomerang_connects(thrower: Fighter, victim: Fighter) -> bool:
@@ -177,15 +177,23 @@ func _land_boomerang(thrower: Fighter, victim: Fighter) -> void:
 	it.can_hit = false
 	var rightward: bool = it.vx > 0 or (it.vx == 0 and victim.fixed_position_x >= thrower.fixed_position_x)
 	var angle: int = it.move.angle_degrees if rightward else 180 - it.move.angle_degrees
-	_hurt(victim, it.move, it.damage, angle, it.attack_id)
-	if victim.last_hit_blocked and it.returning_for == 0:
+	var stopped: bool = _hurt(thrower, victim, it.move, it.damage, angle, it.attack_id)
+	if stopped and it.returning_for == 0:
 		it.returning_for = 1
 
 
-func _hurt(victim: Fighter, move: Resource, damage: int, angle: int, attack_id: int) -> void:
+# Returns true if it was blocked or parried.
+func _hurt(attacker: Fighter, victim: Fighter, move: Resource, damage: int, angle: int, attack_id: int) -> bool:
+	if victim.can_parry():
+		victim.parries += 1
+		_announce("PARRY!")
+		if not move.throws:
+			attacker.be_parried(1 if attacker.fixed_position_x >= victim.fixed_position_x else -1)
+		return true
 	var crit: bool = rng.next_int(1, CRIT_DENOM) == 1
 	if crit:
 		damage *= CRIT_MULTIPLIER
+	if crit and victim.fsm.state != Fighter.Fsm.State.BLOCK:
 		_announce("CRIT x%d" % CRIT_MULTIPLIER)
 	victim.apply_hit(move, damage, angle, attack_id)
 	victim.last_hit_crit = crit
@@ -193,6 +201,7 @@ func _hurt(victim: Fighter, move: Resource, damage: int, angle: int, attack_id: 
 		_announce("KO!")
 	elif victim.combo_attacks >= Fighter.COMBO_MAX:
 		_announce("COMBO BREAK")
+	return victim.last_hit_blocked
 
 
 func _announce(text: String) -> void:

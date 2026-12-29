@@ -38,6 +38,11 @@ const SOUNDS: Dictionary = {
 	&"boomerang_hit": preload("res://assets/sfx/boomerang_hit.wav"),
 	&"catch": preload("res://assets/sfx/catch.wav"),
 	&"tired": preload("res://assets/sfx/tired.wav"),
+	&"whip_miss": preload("res://assets/sfx/whip_miss.wav"),
+	&"whip_hit": preload("res://assets/sfx/whip_hit.wav"),
+	&"clap_miss": preload("res://assets/sfx/clap_miss.wav"),
+	&"clap_hit": preload("res://assets/sfx/clap_hit.wav"),
+	&"parry": preload("res://assets/sfx/parry.wav"),
 	&"sky_climb": preload("res://assets/sfx/sky_climb.wav"),
 	&"sky_miss": preload("res://assets/sfx/sky_miss.wav"),
 	&"sky_hit": preload("res://assets/sfx/sky_hit.wav"),
@@ -69,6 +74,7 @@ class Watch:
 	var move: Resource = null
 	var caught: int = 0
 	var tired: int = 0
+	var parries: int = 0
 	var walls: int = 0
 	var jumps: int = 0
 	var sky: int = 0
@@ -127,6 +133,7 @@ func _start_watching(w: Watch, f: Fighter) -> void:
 	w.move = null
 	w.caught = f.boomerang.caught
 	w.tired = f.tired_presses
+	w.parries = f.parries
 	w.walls = f.wall_hits
 	w.jumps = f.jumps_used
 	w.sky = f.sky_phase
@@ -167,15 +174,16 @@ func _notice_hit(victim: Watch, attacker: Watch) -> void:
 	victim.lockout = f.block_lockout
 	if broke:
 		play(&"shield_break")
+	if f.parries != victim.parries:
+		victim.parries = f.parries
+		_cut_swing(attacker)
+		play(&"parry")
 	if f.hits_taken == victim.hits:
 		return
 	victim.hits = f.hits_taken
 	# A boomerang can land while its owner is busy with something else.
 	if f.last_hit_move == attacker.move:
-		attacker.swung = attacker.attacks
-		if attacker.swing != null:
-			attacker.swing.stop()
-			attacker.swing = null
+		_cut_swing(attacker)
 	if f.last_hit_blocked:
 		if not broke:
 			play(&"block")
@@ -185,6 +193,13 @@ func _notice_hit(victim: Watch, attacker: Watch) -> void:
 		play(&"crit")
 	if f.is_ko():
 		play(&"ko")
+
+
+func _cut_swing(w: Watch) -> void:
+	w.swung = w.attacks
+	if w.swing != null:
+		w.swing.stop()
+		w.swing = null
 
 
 func _notice_swing(w: Watch) -> void:

@@ -1,8 +1,8 @@
 extends SceneTree
 
 # Headless checks:  godot --headless -s res://tests/run_tests.gd
-# Add "-- --bench" for sim timing or "-- --ladder N" (0-18) for bot win rates
-# and "-- --balance N" (0-14) for a longer look at one fighter pairing.
+# Add "-- --bench" for sim timing or "-- --ladder N" (0-24) for bot win rates
+# and "-- --balance N" (0-20) for a longer look at one fighter pairing.
 
 const Manager := preload("res://src/core/fight_manager.gd")
 const Bits := preload("res://src/core/input_bits.gd")
@@ -81,6 +81,9 @@ func _run() -> void:
 	_test_multihit()
 	_test_sky_drop()
 	_test_poison()
+	_test_block_and_parry()
+	_test_doug()
+	_test_input_queue()
 	_test_boomerang()
 	_test_attack_stamina()
 	_test_ground_aim()
@@ -563,7 +566,8 @@ func _test_boomerang() -> void:
 	script_input(0, {12: Bits.SPECIAL})
 	script_input(1, _hold(Bits.BLOCK, 70))
 	run(60)
-	check(b.hits_taken == 1 and b.last_hit_blocked and a.boomerang.returning_for > 0 or a.boomerang.caught == 1, "a block sends it home")
+	check(b.hits_taken == 1 and b.last_hit_blocked and (a.boomerang.returning_for > 0 or a.boomerang.caught == 1), "a block sends it home")
+	check(lost(b) == 0, "and takes no damage")
 
 	# Against the wall, and aimed up.
 	place(b, 60)
@@ -637,6 +641,163 @@ func _test_ground_aim() -> void:
 		b.velocity.y = -90000
 		run(8)
 		check((b.hits_taken > 0) == up, "aiming up %s" % ("hits someone overhead" if up else "is needed to do it"))
+
+
+# Blocking interrupts recovery, and a well-timed one parries.
+func _test_block_and_parry() -> void:
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	var a: Fighter = m.fighters[0]
+	place(a, 100)
+	place(m.fighters[1], 440)
+	script_input(0, {2: Bits.BLOCK, 3: Bits.BLOCK})
+	run(2)
+	check(a.fsm.state == Fsm.State.BLOCK, "block is up on the tick it is pressed")
+	run(30)
+	var late: Dictionary = {2: Bits.HEAVY}
+	for i in range(5, 40):
+		late[i] = Bits.BLOCK
+	script_input(0, late)
+	run(6)
+	check(a.fsm.state == Fsm.State.ATTACK, "no blocking while the kick is live")
+	run(7)
+	check(a.fsm.state == Fsm.State.BLOCK and a.state_frame() <= 2, "but the follow-through gives way to it")
+
+	# The kick below goes live on a known tick; raise the block 0-6 before.
+	for early in range(0, 7):
+		match_(Roster.WOMBAT, Roster.WOMBAT)
+		run(60)
+		a = m.fighters[0]
+		var b: Fighter = m.fighters[1]
+		place(a, 200)
+		place(b, 228)
+		script_input(0, {2: Bits.HEAVY})
+		var guard: Dictionary = {}
+		for i in range(8 - early, 60):
+			guard[i] = Bits.BLOCK
+		script_input(1, guard)
+		var stun: int = 0
+		var from: int = a.px()
+		var full: int = b.stamina
+		for i in 20:
+			run(1)
+			stun += int(a.fsm.state == Fsm.State.HITSTUN)
+			if i == 7:
+				full = b.stamina
+		if early < Fighter.PARRY_WINDOW:
+			check(b.parries == 1 and lost(b) == 0 and b.hits_taken == 0, "blocked %d frames before the hit: parry" % early)
+			check(stun == Fighter.PARRY_STUN and a.px() < from - 15 and a.move_index == -1, "attacker is stunned %d and shoved %d px" % [stun, from - a.px()])
+		else:
+			check(b.parries == 0 and b.last_hit_blocked and lost(b) > 0, "%d frames before: an ordinary block" % early)
+
+	# The shove must not stretch an old combo past its limit.
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	a = m.fighters[0]
+	for i in Fighter.COMBO_MAX:
+		a.apply_hit(a.stats.moves[0], 1, 40, i + 1)
+	while a.fsm.state == Fsm.State.HITSTUN:
+		run(1)
+	run(20)
+	a.be_parried(1)
+	run(10)
+	check(a.combo_attacks == 0, "being parried does not keep a combo alive")
+
+	# Tapping block repeatedly does not keep the window open.
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	a = m.fighters[0]
+	var taps: Dictionary = {}
+	for i in range(1, 60):
+		taps[i] = Bits.BLOCK if i % 3 != 0 else 0
+	script_input(0, taps)
+	var open: int = 0
+	for i in 58:
+		run(1)
+		open += int(a.can_parry())
+	check(open <= Fighter.PARRY_WINDOW, "tapping block gives one window, not many (%d)" % open)
+
+
+func _test_doug() -> void:
+	match_(Roster.DOUG, Roster.WOMBAT)
+	run(60)
+	var b: Fighter = m.fighters[1]
+	place(m.fighters[0], 200)
+	place(b, 232)
+	script_input(0, {2: Bits.SPECIAL})
+	run(16)
+	check(b.dizzy > 0 and lost(b) > 0, "discombobulate lands")
+	run(20)
+	place(m.fighters[0], 60)
+	place(b, 240)
+	script_input(1, _hold(Bits.RIGHT, 30))
+	var from: int = b.px()
+	run(12)
+	check(b.dizzy > 0 and b.px() < from, "and swaps left and right")
+	script_input(1, {})
+	run(100)
+	from = b.px()
+	script_input(1, _hold(Bits.RIGHT, 30))
+	run(12)
+	check(b.dizzy == 0 and b.px() > from, "until it wears off")
+
+
+# Presses made while busy come out afterwards, in order.
+func _test_input_queue() -> void:
+	match_(Roster.WOMBAT, Roster.WOMBAT)
+	run(60)
+	var a: Fighter = m.fighters[0]
+	place(a, 200)
+	place(m.fighters[1], 440)
+	script_input(0, {2: Bits.HEAVY, 6: Bits.LIGHT, 9: Bits.SPECIAL, 12: Bits.JUMP})
+	var order: Array[int] = []
+	var seen: int = a.attacks_started
+	var jumped: bool = false
+	for i in 100:
+		run(1)
+		if a.attacks_started != seen:
+			seen = a.attacks_started
+			order.append(a.move_index)
+		jumped = jumped or a.jumps_used > 0
+	check(order == [Stats.HEAVY, Stats.LIGHT, Stats.SPECIAL] and jumped, "kick, bite, roll and jump all happen, in order")
+
+	# The direction held at the press is remembered.
+	place(a, 200)
+	script_input(0, {2: Bits.HEAVY, 8: Bits.LIGHT | Bits.UP | Bits.LEFT})
+	run(26)
+	check(a.move_index == Stats.LIGHT and a.move_aim == Vector2i(-1, -1) and a.facing == -1, "with the direction held at the time")
+
+	# A burst of mashing does not run on.
+	run(60)
+	var mash: Dictionary = {}
+	for i in range(1, 24, 2):
+		mash[i] = Bits.LIGHT
+	script_input(0, mash)
+	run(24)
+	seen = a.attacks_started
+	run(120)
+	check(a.attacks_started - seen <= Fighter.QUEUE_MAX, "mashing stops soon after the player does (%d)" % (a.attacks_started - seen))
+
+	# Pressed just before landing.
+	run(100)
+	script_input(0, {2: Bits.JUMP})
+	run(3)
+	while a.velocity.y < 0 or a.py() < 185:
+		run(1)
+	script_input(0, {1: Bits.SPECIAL})
+	seen = a.attacks_started
+	run(10)
+	check(a.attacks_started == seen + 1 and a.move_index == Stats.SPECIAL, "a roll pressed just before landing comes out on landing")
+
+	# Pressing during stun acts once it ends.
+	run(80)
+	a.apply_hit(a.stats.moves[0], 5, 30)
+	script_input(0, {2: Bits.HEAVY})
+	seen = a.attacks_started
+	run(3)
+	check(a.attacks_started == seen, "nothing while stunned")
+	run(30)
+	check(a.attacks_started == seen + 1, "then the kick")
 
 
 func _test_poison() -> void:
@@ -947,7 +1108,7 @@ func _bench() -> void:
 		print("BENCH %s: %.1f us/tick, %d nodes" % [mode[0], best / 3000.0, get_node_count()])
 
 
-# KO share for one pairing over many seeds, at two skill levels. Jobs 0-14.
+# KO share for one pairing over many seeds, at two skill levels. Jobs 0-20.
 func _balance(job: int) -> void:
 	var pairs: Array = []
 	for a in Roster.all().size():
@@ -959,7 +1120,7 @@ func _balance(job: int) -> void:
 	for level in [Bot.Level.MEDIUM, Bot.Level.HARD]:
 		for seed in 6:
 			for swap in 2:
-				m.start_match([who[swap], who[1 - swap]] as Array[int], [level, level] as Array[int], 130000 + seed * 211 + level)
+				m.start_match([who[swap], who[1 - swap]] as Array[int], [level, level] as Array[int], 170000 + seed * 257 + level)
 				for i in 16000:
 					m.step()
 					longest = maxi(longest, maxi(m.fighters[0].combo_attacks, m.fighters[1].combo_attacks))
@@ -969,7 +1130,7 @@ func _balance(job: int) -> void:
 
 
 # Two minutes per pairing, both slot orders, every matchup. Takes one job
-# index (-- --ladder 0..18) so the jobs can run side by side.
+# index (-- --ladder 0..24) so the jobs can run side by side.
 func _ladder(job: int) -> void:
 	var levels: Array = [[1, 2], [2, 3], [1, 3], [2, 0]]
 	if job < levels.size():

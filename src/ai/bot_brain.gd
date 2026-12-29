@@ -87,7 +87,8 @@ func think(me: Fighter, foe: Fighter) -> int:
 	if me.sky_phase == Fighter.SkyPhase.HANG:
 		return _steer_drop(me)
 	# Nothing useful to press while launched or mid-move.
-	if me.hitstun > 0 or me.fsm.state == Fsm.State.ATTACK:
+	var recovering: bool = me.in_recovery()
+	if me.hitstun > 0 or (me.fsm.state == Fsm.State.ATTACK and not recovering):
 		return 0
 
 	var lag: int = REACTION[level]
@@ -106,6 +107,8 @@ func think(me: Fighter, foe: Fighter) -> int:
 		return _dir_bit(out)
 	if _should_guard(me, row, dx, dy):
 		return Bits.BLOCK
+	if recovering:
+		return 0
 	if _tick >= _plan_until:
 		_pick_plan()
 	if me.stamina < PUFFED:
